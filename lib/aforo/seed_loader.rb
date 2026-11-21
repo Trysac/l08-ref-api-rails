@@ -2,7 +2,7 @@ module Aforo
   # Loads contract/seed/seed-v1.json with insert_all in file order, so seq keeps the creation order
   # (spec §3.3). Runs inside one IMMEDIATE transaction: a reset is atomic.
   module SeedLoader
-    TABLES = %w[webhook_deliveries audit_entries calendar_tokens idempotency_records refresh_tokens revoked_families
+    TABLES = %w[webhook_deliveries audit_entries invitations calendar_tokens idempotency_records refresh_tokens revoked_families
                 bookings events venues memberships webhook_subscriptions organizations users].freeze
 
     module_function

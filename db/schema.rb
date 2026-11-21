@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_21_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_21_220000) do
   create_table "audit_entries", primary_key: "seq", force: :cascade do |t|
     t.string "uid", null: false
     t.string "org_id", null: false
@@ -86,6 +86,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_140000) do
     t.datetime "expires_at", null: false
     t.index ["expires_at"], name: "index_idempotency_records_on_expires_at"
     t.index ["user_id", "key"], name: "index_idempotency_records_on_user_id_and_key", unique: true
+  end
+
+  create_table "invitations", primary_key: "seq", force: :cascade do |t|
+    t.string "uid", null: false
+    t.string "org_id", null: false
+    t.string "email", null: false
+    t.string "role", null: false
+    t.string "status", null: false
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.index ["email"], name: "index_invitations_on_email"
+    t.index ["org_id", "email"], name: "index_invitations_on_org_id_and_email"
+    t.index ["uid"], name: "index_invitations_on_uid", unique: true
+    t.check_constraint "role IN ('owner', 'staff', 'member')", name: "ck_invitations_role"
+    t.check_constraint "status IN ('pending', 'accepted', 'revoked')", name: "ck_invitations_status"
   end
 
   create_table "memberships", primary_key: "seq", force: :cascade do |t|

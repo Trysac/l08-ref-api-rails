@@ -1,11 +1,13 @@
 # The contract pipeline (spec §3.1, §3.5, §3.7, ADR 0002). Each route carries its policy in the
 # route defaults (config/routes.rb); before_actions apply the oracle's order: 413, test-only 404,
-# per-IP 429, 401, per-user 429, then the use case (404 → 403 → 400 → 422 → 428/412 → 409 inside it).
+# per-IP 429, 401, per-user 429 (user, then invite for addMember), then the use case (404 → 403 → 400 → 422 → 428/412 → 409 inside it).
 # Undeclared methods are routed to `method_not_allowed` with Allow (405).
 class ApplicationController < ActionController::API
   MAX_BODY = 64 * 1024
   IP_QUOTA = { "login" => 10, "register" => 10, "refresh" => 30 }.freeze
   USER_QUOTA = 120
+  # Extra per-user policies (spec 2.0 §3.5): quota and window in seconds.
+  USER_POLICIES = { "invite" => [ 20, 600 ] }.freeze
   TRACEPARENT = /\A\h{2}-(\h{32})-(\h{16})-\h{2}\z/
 
   attr_reader :user_id
@@ -259,6 +261,17 @@ class ApplicationController < ActionController::API
     decision = app.limiter.hit("user", user_id, USER_QUOTA)
     @rate_headers = decision.headers
     raise Aforo::Problem.new("rate-limited") unless decision.allowed
+    name = policy(:aforo_user) or return
+    # Spec 2.0 §3.1/§3.5: right after the user limit, so every addMember request counts,
+    # whatever its outcome. Both policies are listed in each RateLimit header.
+    extra = app.limiter.hit(name, user_id, *USER_POLICIES.fetch(name))
+    @rate_headers = merge_limits(@rate_headers, extra.headers)
+    raise Aforo::Problem.new("rate-limited") unless extra.allowed
+  end
+
+  def merge_limits(first, second)
+    merged = first.merge(%w[RateLimit-Policy RateLimit].to_h { |h| [ h, "#{first[h]}, #{second[h]}" ] })
+    second.key?("Retry-After") ? merged.merge("Retry-After" => second["Retry-After"]) : merged
   end
 
   def common_headers

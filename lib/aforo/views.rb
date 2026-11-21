@@ -17,6 +17,17 @@ module Aforo
         "email" => u.email, "version" => m.version, "createdAt" => ts(m.created_at) }
     end
 
+    # The Invitation schema (RN-15): nothing in it depends on whether the email has an account.
+    def invitation(i, now)
+      { "id" => i.uid, "orgId" => i.org_id, "email" => i.email, "role" => i.role, "status" => i.wire_status(now),
+        "createdAt" => ts(i.created_at), "expiresAt" => ts(i.expires_at) }
+    end
+
+    # MyInvitation: the invitation plus the organization name, its only extra field.
+    def my_invitation(i, org_name, now)
+      { "id" => i.uid, "orgId" => i.org_id, "orgName" => org_name }.merge(invitation(i, now).except("id", "orgId"))
+    end
+
     def venue(v)
       { "id" => v.uid, "orgId" => v.org_id, "name" => v.name, "address" => v.address, "timezone" => v.timezone,
         "version" => v.version, "createdAt" => ts(v.created_at), "updatedAt" => ts(v.updated_at) }

@@ -1,6 +1,6 @@
 # Aforo API · Ruby on Rails (l08-ref-api-rails)
 
-The Aforo booking API (contract r1-aforo-spec v1.1.0, pinned in `.aforo-spec`) on Rails 8.1 with
+The Aforo booking API (contract r1-aforo-spec v2.0.0, pinned in `.aforo-spec`) on Rails 8.1 with
 SQLite as the production database and Solid Queue inside Puma. Every booking is one BEGIN
 IMMEDIATE transaction (ADR 0001). This file is context for coding agents, not a security boundary.
 

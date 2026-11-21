@@ -1,15 +1,15 @@
 # The route table: one row per contract operation (contract/openapi.yaml). Each row carries its
 # policy as route defaults read by ApplicationController: aforo_auth (Bearer), aforo_ip (per-IP
-# rate-limit policy), aforo_test (test mode only). Every template also gets a catch-all that
+# rate-limit policy), aforo_user (an extra per-user policy: invite, spec 2.0), aforo_test (test mode only). Every template also gets a catch-all that
 # answers 405 with Allow, and unknown paths answer the contract's 404 problem.
 module AforoRoutes
   ORG = "/api/v1/orgs/:orgId".freeze
 
-  Row = Data.define(:verb, :path, :to, :auth, :ip, :test)
+  Row = Data.define(:verb, :path, :to, :auth, :ip, :test, :user)
 
-  def self.a(verb, path, to) = Row.new(verb, path, to, true, nil, false)
-  def self.p(verb, path, to, ip = nil) = Row.new(verb, path, to, false, ip, false)
-  def self.t(verb, path, to) = Row.new(verb, path, to, false, nil, true)
+  def self.a(verb, path, to, user = nil) = Row.new(verb, path, to, true, nil, false, user)
+  def self.p(verb, path, to, ip = nil) = Row.new(verb, path, to, false, ip, false, nil)
+  def self.t(verb, path, to) = Row.new(verb, path, to, false, nil, true, nil)
 
   ALL = [
     p("POST", "/api/v1/auth/register", "auth#register", "register"),
@@ -17,11 +17,15 @@ module AforoRoutes
     p("POST", "/api/v1/auth/refresh", "auth#refresh", "refresh"),
     a("POST", "/api/v1/auth/logout", "auth#logout"),
     a("GET", "/api/v1/me", "auth#me"),
+    a("GET", "/api/v1/me/invitations", "invitations#list_mine"),
+    a("POST", "/api/v1/me/invitations/:invitationId/accept", "invitations#accept"),
     a("GET", "/api/v1/orgs", "tenancy#list_orgs"),
     a("POST", "/api/v1/orgs", "tenancy#create_org"),
     a("GET", ORG, "tenancy#get_org"),
     a("GET", "#{ORG}/members", "tenancy#list_members"),
-    a("POST", "#{ORG}/members", "tenancy#add_member"),
+    a("POST", "#{ORG}/members", "invitations#create", "invite"),
+    a("GET", "#{ORG}/invitations", "invitations#list"),
+    a("DELETE", "#{ORG}/invitations/:invitationId", "invitations#revoke"),
     a("GET", "#{ORG}/members/:userId", "tenancy#get_member"),
     a("PATCH", "#{ORG}/members/:userId", "tenancy#update_member"),
     a("DELETE", "#{ORG}/members/:userId", "tenancy#remove_member"),
@@ -71,7 +75,7 @@ Rails.application.routes.draw do
   AforoRoutes::ALL.group_by(&:path).each do |path, rows|
     rows.each do |r|
       match path, to: r.to, via: r.verb.downcase.to_sym, format: false,
-                  defaults: { aforo_auth: r.auth, aforo_ip: r.ip, aforo_test: r.test }.compact_blank
+                  defaults: { aforo_auth: r.auth, aforo_ip: r.ip, aforo_user: r.user, aforo_test: r.test }.compact_blank
     end
     allow = rows.map(&:verb).sort.join(", ")
     match path, to: "application#method_not_allowed", via: :all, format: false, defaults: { allow: allow }

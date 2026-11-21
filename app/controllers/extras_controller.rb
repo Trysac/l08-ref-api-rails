@@ -1,6 +1,6 @@
 # Calendar feed tokens, webhooks, audit log and the operational endpoints.
 class ExtrasController < ApplicationController
-  AUDIT_TYPES = %w[organization membership venue event booking webhook calendar_token].freeze
+  AUDIT_TYPES = %w[organization membership invitation venue event booking webhook calendar_token].freeze
 
   # ------------------------------------------------------------ calendar (RN-13)
 

@@ -17,7 +17,15 @@ RSpec.describe "Responses match the OpenAPI contract", type: :request do
     owner = login(Seed::AVA)
     assert_response_schema_confirm(200)
     member = login(Seed::EMMA)
+    outsider = login(Seed::LUCIA)
+    call(:post, "#{org}/members", token: owner, json: { email: Seed::LUCIA, role: "member" })
+    assert_response_schema_confirm(202)
+    invitation = body_json["id"]
     [
+      [ :get, "#{org}/invitations?status=pending", owner, nil, {}, 200 ],
+      [ :get, "/api/v1/me/invitations", outsider, nil, {}, 200 ],
+      [ :post, "/api/v1/me/invitations/#{invitation}/accept", outsider, nil, {}, 201 ],
+      [ :delete, "#{org}/invitations/#{invitation}", owner, nil, {}, 409 ],
       [ :get, "/api/v1/me", owner, nil, {}, 200 ],
       [ :get, "/api/v1/orgs", owner, nil, {}, 200 ],
       [ :get, org, owner, nil, {}, 200 ],

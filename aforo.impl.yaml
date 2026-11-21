@@ -3,7 +3,7 @@ schema: r1-impl.v1
 id: L08
 repo: l08-ref-api-rails
 kind: api
-conformsTo: 1.x
+conformsTo: 2.x
 stack:
   language: { name: ruby, version: "4.0.10" }
   framework: { name: rails, version: "8.1.4.1" }

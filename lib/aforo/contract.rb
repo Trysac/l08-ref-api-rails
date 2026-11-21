@@ -1,7 +1,7 @@
 require "yaml"
 
 module Aforo
-  # The Aforo contract 1.1.0 shipped with the app (copied from the pinned spec into
+  # The Aforo contract 2.0.0 shipped with the app (copied from the pinned spec into
   # config/contract; a spec fails if the copies drift): OpenAPI, problem catalog and seed.
   module Contract
     DIR = Rails.root.join("config", "contract")

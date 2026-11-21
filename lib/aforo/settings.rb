@@ -73,7 +73,7 @@ module Aforo
     end
   end
 
-  # Fixed 60-second windows that start at the first hit and use real elapsed time (spec §3.5), one
+  # Fixed windows (60 s; 600 s for invite) that start at the first hit and use real elapsed time (spec §3.5), one
   # per (policy, subject), in process memory (one Puma process: ADR 0002). Expired windows are swept
   # at most once a minute, and IPv6 clients are limited per /64.
   class RateLimiter
@@ -99,11 +99,11 @@ module Aforo
       key = "#{policy}:#{subject}"
       start, used, allowed = @lock.synchronize do
         sweep(now)
-        start, used = @windows.fetch(key, [ now, 0 ])
+        start, used = @windows.fetch(key, [ now, 0, window ])
         start, used = now, 0 if now - start >= window
         allowed = used < quota
         used += 1 if allowed
-        @windows[key] = [ start, used ]
+        @windows[key] = [ start, used, window ]
         [ start, used, allowed ]
       end
       reset = [ 1, (window - (now - start)).ceil ].max
@@ -125,7 +125,7 @@ module Aforo
     def sweep(now)
       return if now - @last_sweep < 60
       @last_sweep = now
-      @windows.delete_if { |_, (start, _)| now - start >= 60 }
+      @windows.delete_if { |_, (start, _, window)| now - start >= window } # each entry keeps its own window (invite: 600 s)
     end
   end
 end

@@ -232,6 +232,18 @@ RSpec.describe "Aforo core" do
       expect(Aforo::RateLimiter.subject("::ffff:10.0.0.5")).to eq("10.0.0.5")
       expect(Aforo::RateLimiter.subject("unknown")).to eq("unknown")
     end
+
+    it "keeps a 600-second window through the once-a-minute sweep (spec 2.0, invite)" do
+      limiter = Aforo::RateLimiter.new
+      clock = 1000.0
+      allow(limiter).to receive(:mono) { clock }
+      limiter.instance_variable_set(:@last_sweep, clock)
+      expect(limiter.hit("invite", "u", 1, 600).allowed).to be(true)
+      clock += 120 # the sweep runs; the invite window is still open
+      expect(limiter.hit("invite", "u", 1, 600).allowed).to be(false)
+      clock += 600
+      expect(limiter.hit("invite", "u", 1, 600).allowed).to be(true)
+    end
   end
 
   it "negotiates the problem language by q-value" do
@@ -251,7 +263,7 @@ RSpec.describe "Aforo core" do
     report, gaps = Aforo::Policies.report
     expect(gaps).to eq(0)
     expect(report).to include("| POST | `/api/v1/orgs/{orgId}/events/{eventId}/bookings` | Bearer (ES256) |")
-    broken = AforoRoutes::ALL.map { |r| r.path == "/api/v1/me" ? r.with(auth: false) : r } + [ AforoRoutes::Row.new("GET", "/nope", "x#y", false, nil, false) ]
+    broken = AforoRoutes::ALL.map { |r| r.path == "/api/v1/me" ? r.with(auth: false) : r } + [ AforoRoutes::Row.new("GET", "/nope", "x#y", false, nil, false, nil) ]
     expect(Aforo::Policies.report(broken).last).to eq(2)
   end
 end

@@ -104,11 +104,13 @@ RSpec.describe "Aforo API flows", type: :request do
     expect(call(:get, "#{org}/members", token: member).status).to eq(403)
 
     expect(call(:post, "#{org}/members", token: member, json: { email: Seed::LUCIA, role: "member" }).status).to eq(403)
-    expect(call(:post, "#{org}/members", token: owner, json: { email: "ghost@aforo.example", role: "member" }).status).to eq(422)
+    expect(call(:post, "#{org}/members", token: owner, json: { email: "ghost@aforo.example", role: "member" }).status).to eq(202) # spec 2.0 (RN-15)
     call(:post, "#{org}/members", token: owner, json: { email: Seed::LUCIA, role: "member" })
+    expect(response.status).to eq(202)
+    call(:post, "/api/v1/me/invitations/#{body_json['id']}/accept", token: outsider)
     expect(response.status).to eq(201)
     lucia = body_json["userId"]
-    expect(call(:post, "#{org}/members", token: owner, json: { email: Seed::LUCIA, role: "member" }).status).to eq(409)
+    expect(call(:post, "#{org}/members", token: owner, json: { email: Seed::LUCIA, role: "member" }).status).to eq(202)
     call(:get, "#{org}/members/#{lucia}", token: owner)
     etag = response.headers["ETag"]
     expect(call(:patch, "#{org}/members/#{lucia}", token: owner, json: { role: "staff" }).status).to eq(428)

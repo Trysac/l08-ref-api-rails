@@ -30,6 +30,7 @@ module Aforo
         gaps += 1 unless note.empty?
         auth = r.test ? "none (test mode only)" : r.auth ? "Bearer (ES256)" : "none (public)"
         limit = r.ip ? "per IP: #{r.ip}" : r.auth ? "per user: 120/min" : "-"
+        limit += ", #{r.user}: 20/10 min" if r.user # spec 2.0 §3.5
         "| #{r.verb} | `#{template}` | #{auth} | #{limit} | #{note} |"
       end
       [ "#{HEADER}#{lines.join("\n")}\n\nRoutes: #{rows.length}. Gaps: #{gaps}.\n", gaps ]

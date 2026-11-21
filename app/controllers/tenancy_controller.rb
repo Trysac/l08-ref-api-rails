@@ -1,4 +1,4 @@
-# Organizations, members and venues; checks in the order of spec §3.1 and the oracle.
+# Organizations, members and venues (addMember is an invitation since spec 2.0: InvitationsController); checks in the order of spec §3.1 and the oracle.
 class TenancyController < ApplicationController
   API = Aforo::App::API_BASE
 
@@ -34,19 +34,6 @@ class TenancyController < ApplicationController
       users = User.where(uid: xs.map(&:user_id)).index_by(&:uid)
       xs.map { |m| Aforo::Views.member(m, users.fetch(m.user_id)) }
     end)
-  end
-
-  def add_member
-    tx do
-      _, me = member!
-      require_role!(me, Aforo::App::OWNER_ROLE)
-      data = validated("MembershipCreate")
-      u = User.find_by(email_lower: data["email"].downcase) or raise Aforo::Problem.invalid("/email", "user_unknown") # oracle issue #3
-      raise Aforo::Problem.new("member-exists") if Membership.exists?(org_id: me.org_id, user_id: u.uid)
-      m = Membership.create!(org_id: me.org_id, user_id: u.uid, role: data["role"], version: 1, created_at: now)
-      audit(me.org_id, "membership.create", "membership", u.uid, Aforo::JsonPatch.creation(Aforo::Views.member(m, u)))
-      member_reply(201, m, u, "Location" => "#{API}/orgs/#{me.org_id}/members/#{u.uid}")
-    end
   end
 
   def get_member
