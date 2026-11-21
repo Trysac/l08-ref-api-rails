@@ -147,11 +147,14 @@ class ApplicationController < ActionController::API
   end
 
   # One IMMEDIATE transaction (SQLite takes the write lock at BEGIN, ADR 0001); after the commit,
-  # the outbox queues that received deliveries are pumped by Solid Queue.
+  # the outbox queues that received deliveries are pumped by Solid Queue. The block runs uncached:
+  # the request's query cache would answer a read made before BEGIN (visible_event!) from memory,
+  # so the decision would use a stale row and Rails' lazy BEGIN would come only at the first write
+  # (lost updates: 121 confirmed on 50 seats in the Linux container).
   def tx(&block)
     @pump = Set.new
     @subs = {}
-    result = ActiveRecord::Base.transaction(&block)
+    result = ActiveRecord::Base.uncached { ActiveRecord::Base.transaction(&block) }
     @pump.each do |webhook_id, resource_id|
       WebhookPumpJob.perform_later(webhook_id, resource_id)
     rescue StandardError => e
