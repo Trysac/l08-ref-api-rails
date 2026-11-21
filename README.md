@@ -22,8 +22,8 @@ stampede as the test.
 |---|---|---|
 | Conformance, full profile (acceptance, security, webhooks, race, Schemathesis with 500 examples per operation, Newman) | **344 / 344** | [`evidence/`](evidence/) |
 | Conformance, fast profile (every `ci` run) | 246 / 246 | `devlog/ci.jsonl` |
-| RSpec: request flows, outbox jobs, core, committee contract walk, a 50-thread race against a real Puma | 35 / 35 | `make test` |
-| Line coverage (SimpleCov) | 96.7 % (gate 85 %) | `coverage/` |
+| RSpec: request flows, outbox jobs, core, committee contract walk, a 50-thread race against a real Puma | 39 / 39 | `make test` |
+| Line coverage (SimpleCov) | 96.5 % (gate 85 %) | `coverage/` |
 | RuboCop (rails-omakase + rubocop-rspec) · Brakeman · bundler-audit · Zeitwerk | 0 offenses · 0 warnings · 0 advisories · ok | `make ci` |
 | Endpoint policy report (u709): routes whose authentication disagrees with the contract | 0 of 49 | [`docs/endpoint-policies.md`](docs/endpoint-policies.md) |
 

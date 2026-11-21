@@ -22,8 +22,8 @@ estampida de 300 clientes como prueba.
 |---|---|---|
 | Conformidad, perfil completo (aceptación, seguridad, webhooks, carrera, Schemathesis con 500 ejemplos por operación, Newman) | **344 / 344** | [`evidence/`](evidence/) |
 | Conformidad, perfil rápido (cada `ci`) | 246 / 246 | `devlog/ci.jsonl` |
-| RSpec: flujos de petición, jobs del outbox, núcleo, recorrido de contrato con committee, carrera de 50 hilos contra un Puma real | 35 / 35 | `make test` |
-| Cobertura de líneas (SimpleCov) | 96,7 % (umbral 85 %) | `coverage/` |
+| RSpec: flujos de petición, jobs del outbox, núcleo, recorrido de contrato con committee, carrera de 50 hilos contra un Puma real | 39 / 39 | `make test` |
+| Cobertura de líneas (SimpleCov) | 96,5 % (umbral 85 %) | `coverage/` |
 | RuboCop (rails-omakase + rubocop-rspec) · Brakeman · bundler-audit · Zeitwerk | 0 ofensas · 0 avisos · 0 avisos de seguridad · ok | `make ci` |
 | Informe de políticas por endpoint (u709): rutas cuya autenticación no coincide con el contrato | 0 de 49 | [`docs/endpoint-policies.md`](docs/endpoint-policies.md) |
 

@@ -14,8 +14,8 @@
   resource, HMAC-signed, SSRF-guarded per attempt, retries 1–32 min, a recurring sweep (ADR 0003).
 - Durable idempotency records with byte-identical replays; audit log with JSON Patch; CSV export
   with injection escaping; iCal feed; Yabeda metrics; OpenTelemetry when configured.
-- Tests: 35 RSpec examples including a committee contract walk and a 50-thread race against a
-  real Puma; SimpleCov 96.7 %; RuboCop (omakase + rspec), Brakeman, bundler-audit, Zeitwerk,
+- Tests: 39 RSpec examples including a committee contract walk and a 50-thread race against a
+  real Puma; SimpleCov 96.5 %; RuboCop (omakase + rspec), Brakeman, bundler-audit, Zeitwerk,
   endpoint policy report (u709), gitleaks; `scripts/run_ci.py` and the pre-push gate.
 - Measurements: the 300-client stampede against its spread baseline (`make bench`), Litestream
   backup and restore to a local directory (`make backup`).

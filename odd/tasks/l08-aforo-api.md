@@ -27,9 +27,9 @@ Sources: `00a/01-planificacion/27b-portafolio-fichas/L08-ref-api-rails.md` (piec
 | T3 | Pipeline and all use cases (auth, tenancy, events, bookings, extras, test mode) | S3, S5 | inline | done | ca750d1 |
 | T4 | Outbox on Solid Queue in Puma, metrics, OTel | S4 | inline | done | ca750d1 |
 | T5 | Conformance green (fast and full) | S7 | inline | done (fast 246/246, full 344/344) | ca750d1 |
-| T6 | RSpec, committee, own race, SimpleCov, RuboCop, Brakeman, bundler-audit, Zeitwerk, policy report, CI runner | S5, S7, S8 | inline | done (96.7 % lines, 35 examples) | ee6a2f4, f7cd72d |
-| T7 | Measurements: stampede and spread, Litestream backup and restore | S9 | inline | done (ADR 0001, README) | |
-| T8 | README EN/ES, ADRs, manifests, reviews, release | S10, S11 | inline | in-progress | |
+| T6 | RSpec, committee, own race, SimpleCov, RuboCop, Brakeman, bundler-audit, Zeitwerk, policy report, CI runner | S5, S7, S8 | inline | done (96.5 % lines, 39 examples) | ee6a2f4, f7cd72d |
+| T7 | Measurements: stampede and spread, Litestream backup and restore | S9 | inline | done (ADR 0001, README) | 666e302, b1f5299 |
+| T8 | README EN/ES, ADRs, manifests, reviews, release | S10, S11 | inline | done (reviews resolved, full 344/344 on b1f5299, tag v1.0.0) | 666e302, b1f5299 |
 | T9 | Review ADRs tagged revisable-por-miguel (0001-0005) | S10 | user | needs-miguel (accept or change each ADR) | |
 | T10 | Make the repository public when decided | S1 | user | needs-miguel (kept private by Miguel's instruction) | |
 

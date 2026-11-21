@@ -25,3 +25,11 @@
 - 09:55 Measurements: stampede exact with 0 busy errors (p99 ≈ 3.4 s), spread baseline slower
   (p99 ≈ 4.8 s: every request is a full booking write). Refused connects from the Windows backlog
   are reported apart. Litestream 0.5.18: 1.06 MB replica, 66 ms restore, verified.
+- 10:05 Three independent reviews: no correctness bug in the core. Fixed: bounded webhook attempts
+  (deadline, body cap, lease token, no proxy), wake-up dedupe, post-commit enqueue failures, SQL
+  event filters, bounded argon2 slots, loopback peers in test mode, Puma body cap, hourly purge,
+  counted busy timeouts, and the evidence attribution (the copied conformance script named L02).
+- 10:28 Full profile 344/344 on the clean commit b1f5299. Release 1.0.0; the line L51 → L04 → L02
+  → L08 is closed, and nothing else is started (Miguel's instruction via the portfolio manager).
+- Left for Miguel: an empty folder C:\replica created by a failed Litestream URL attempt; the
+  safety check did not let the agent remove it.

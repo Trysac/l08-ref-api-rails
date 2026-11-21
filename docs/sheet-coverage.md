@@ -24,7 +24,7 @@ Every requirement of the L08 sheet, and where it stands. "Docker phase" items ar
 | 6 | `app/services`, `spec/{models,requests,services,jobs}`, `compose.yaml`, `Makefile`, `.rubocop.yml` (omakase + rspec) | use cases live in controllers and `lib/aforo` (no `app/services`); specs in `requests`, `jobs`, `lib` and a race spec | repo |
 | 7 | RSpec + committee; own race with 50 threads (`Concurrent::Promises`) against real Puma | done | `spec/` |
 | 7 | mutant (licence to verify) or skip and document | skipped and documented | ADR 0005 |
-| 7 | SimpleCov ≥ 85 %, Brakeman and bundler-audit in CI, RuboCop clean | done (96.7 %, 0, 0, 0) | `scripts/run_ci.py` |
+| 7 | SimpleCov ≥ 85 %, Brakeman and bundler-audit in CI, RuboCop clean | done (96.5 %, 0, 0, 0) | `scripts/run_ci.py` |
 | 8 | `jwt` gem with `algorithm: "ES256"` on decode; `argon2` gem with the common parameters; strong parameters; Brakeman gate; `force_ssl` off only in the demo, documented | done; argon2 through the gem's raw binding for the exact memory; schema validation instead of strong parameters | ADR 0002, ADR 0005 |
 | 9 | Puma 2 workers × 5 threads, YJIT, Rails Dockerfile with Thruster, compose and devcontainer | one process × 5 threads on Windows (no fork, no YJIT); Dockerfile and compose written; workers, YJIT and devcontainer are docker phase | D1, D4, D5 |
 | 10 | ADR-0001 "SQLite in production: measured limits", ADR-0002 "Solid Queue instead of Redis/Sidekiq", ADR-0003 "Committee: the spec validates every test" | done (numbered 0001, 0003, 0004; 0002 is the pipeline) | `docs/adr/` |

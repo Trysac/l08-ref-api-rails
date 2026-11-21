@@ -1,21 +1,22 @@
 # Aforo API Ruby on Rails — state
 
-Last update: 2026-11-21 (conformance 344/344; reviews running; repo private)
-Phase: F5 — Reviews and release 1.0.0; publication and Docker phase wait on Miguel
+Last update: 2026-11-21 (v1.0.0 released; full conformance 344/344 on b1f5299; repo private)
+Phase: F6 — Released 1.0.0; publication and Docker phase wait on Miguel
 
 ## Waiting on Miguel
 - Review ADRs 0001-0005 tagged revisable-por-miguel (since 2026-11-21; ref odd/tasks/l08-aforo-api.md T9)
 - Decide when to make the repository public (since 2026-11-21; ref odd/tasks/l08-aforo-api.md T10)
 - Authorize Docker for the image, compose, ZAP, the Linux bench with YJIT and Litestream in the image (since 2026-11-21; ref odd/tasks/docker-phase.md D1-D5)
+- Decide whether to open the spec issue on waitlist capacity after edits (since 2026-11-21; ref docs/reviews/README.md A6)
 
 ## Blocked
 none
 
 ## Next step
-- Resolve the independent reviews, rerun the full profile, release 1.0.0 (T8). Then stop: L08 closes the line.
+- None on the line: L08 closes L51 → L04 → L02 → L08. Docker phase D1-D5 when authorized.
 
 ## Blocks
 | Block | Content | Status | Verify |
 |---|---|---|---|
-| B1 | Full Aforo contract 1.0.0 in Ruby on Rails on SQLite, green on the conformance suite | in-progress (344/344, release pending) | `python scripts/run_ci.py ci && python scripts/run_ci.py e2e` |
+| B1 | Full Aforo contract 1.0.0 in Ruby on Rails on SQLite, green on the conformance suite | done (344/344, v1.0.0) | `python scripts/run_ci.py ci && python scripts/run_ci.py e2e` |
 | DP | Docker phase (image, compose, ZAP, Linux bench, Litestream in the image) | needs-miguel | `odd/tasks/docker-phase.md` |
