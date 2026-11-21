@@ -45,3 +45,18 @@
   cannot run there (no uv or Hurl in the container), so the full profile ran from the host instead.
 - Learned: SQLite's BEGIN IMMEDIATE only protects reads that reach the database; Rails' query cache and
   lazy BEGIN let an in-transaction read return a row from before the lock.
+- 18:20 Contract 2.0.0 (branch `feat/spec-2.0`, issue #3, uniform invitations RN-15). Same setup as 1.1,
+  authorized for this patch only: one Docker dev container from `ruby:4.0.10-slim`, gems in the named
+  volume `l08-gems` (the 1.1 volume no longer existed), the test-mode API on 20880 and the non-test probe
+  on 20881 bound to 127.0.0.1 inside the container and published through socat forwarders, and a third
+  forwarder from the container's 127.0.0.1:29101 to host.docker.internal:29101 for the suite's webhook
+  receiver. `addMember` now answers `202` with an `Invitation` and never reads the users table; new
+  `invitations` table (migration 20261121220000); owner list and revoke, invitee list and accept; the
+  `invite` limit (20 per user per 600 s) after the `user` limit. RED: 7 failing examples, then GREEN.
+- The ci.jsonl `ci` line of this session comes from `run_ci.py ci` inside the container: every step passed
+  (46 examples, 96.84 % lines) up to `conformance-fast`, which cannot run there (no uv or Hurl), so both
+  profiles ran from the host against the container: full 379/379 (acceptance 63, security 148, webhooks 6,
+  race 5, contract 51, newman 106) and fast 273/273, on f7957b0. The `e2e` line records the full run.
+- Found on the way (E015): the limiter's sweep would have reset the 600-second invite window after a
+  minute; each window now keeps its own length. Case 113 (any owner revokes any org token) passed with
+  no change: the revoke was already org-scoped.

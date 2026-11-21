@@ -1,5 +1,46 @@
 # Changelog
 
+## [1.1.0] — 2026-11-21
+
+### Changed (contract r1-aforo-spec 2.0.0, breaking for 1.x clients)
+
+- Issue #3 (RN-15): `POST /api/v1/orgs/{orgId}/members` (`addMember`) is a uniform invitation. It always
+  answers `202` with an `Invitation` (`id`, `orgId`, lower-case `email`, `role`, `status`, `createdAt`,
+  `expiresAt` = `createdAt` + 7 days on the business clock), `Location: /api/v1/orgs/{orgId}/invitations/{id}`
+  and no `ETag`, whether or not the email has an account or is already a member. The path never reads the
+  users table. A repeat while an invitation is pending returns it unchanged (same `id` and `role`, not
+  audited). Gone: `201 Membership`, `422 user_unknown`, `409 member-exists` and the `membership.create`
+  audit at add time; `invitation.create` (actor: the owner) replaces it.
+- New rate-limit policy `invite`: 20 `addMember` requests per user per 600 s, counted after the `user`
+  limit whatever the outcome; both policies are listed in the `RateLimit-Policy` and `RateLimit` headers.
+- `POST /__test__/reset` also clears invitations (the limiter was already cleared).
+- Spec pinned at `v2.0.0`, embedded contract copies synced (`/openapi.json` serves 2.0.0),
+  `aforo.impl.yaml` declares `conformsTo: 2.x`, `AFORO_VERSION` 1.1.0.
+
+### Added
+
+- `GET /api/v1/orgs/{orgId}/invitations` (owner, paginated, newest first, `?status=` with the derived
+  `expired`) and `DELETE /api/v1/orgs/{orgId}/invitations/{invitationId}` (pending → `204` and
+  `invitation.revoke`; revoked or expired → `204` with no audit; accepted → `409 invalid-transition`;
+  unknown or another organization's → `404`).
+- `GET /api/v1/me/invitations` (the caller's pending, unexpired invitations with `orgName`) and
+  `POST /api/v1/me/invitations/{invitationId}/accept` (`201 Membership` with `ETag` and `Location`,
+  audited `invitation.accept` and `membership.create` by the invitee; anything else `404`; already a
+  member `409 member-exists`).
+- The `invitations` table (migration `20261121220000_create_invitations`).
+
+### Fixed
+
+- The rate limiter's once-a-minute sweep dropped every window older than 60 s; each window now keeps its
+  own length (the 600-second `invite` window would otherwise reset after a minute).
+
+### Verification
+
+- Conformance on `f7957b0`, run from the host against the API in a Linux dev container (Ruby 4.0.10):
+  full profile 379/379 (acceptance 63, security 148, webhooks 6, race 5, contract 51, newman 106),
+  fast profile 273/273. Case 113 (any owner revokes any calendar token of the organization) passed
+  unchanged.
+
 ## [1.0.1] — 2026-11-21
 
 ### Changed (contract r1-aforo-spec 1.1.0)

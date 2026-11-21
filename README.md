@@ -2,7 +2,7 @@
 
 [Español](README.es.md)
 
-![conformance](https://img.shields.io/badge/aforo%20conformance-344%2F344-brightgreen)
+![conformance](https://img.shields.io/badge/aforo%20conformance-379%2F379-brightgreen)
 ![coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
 ![ruby](https://img.shields.io/badge/ruby-4.0-red)
 ![rails](https://img.shields.io/badge/rails-8.1-red)
@@ -10,7 +10,7 @@
 
 A booking API for events with limited seats (talks, workshops, rooms) that never sells a seat it
 does not have. It implements the shared [Aforo contract 2.0.0](https://github.com/Trysac/r1-aforo-spec)
-(OpenAPI 3.1, 41 operations) on Rails 8.1 and is graded by the family's black-box conformance
+(OpenAPI 3.1, 45 operations) on Rails 8.1 and is graded by the family's black-box conformance
 suite. This is the R1 twin of **one person, zero infrastructure**: SQLite is the production
 database, Solid Queue runs the webhooks inside Puma, and the whole service is one process and two
 SQLite files. It is the honest answer to "when do I not need PostgreSQL?", with the 300-client
@@ -20,8 +20,8 @@ stampede as the test.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Conformance, full profile (acceptance, security, webhooks, race, Schemathesis with 500 examples per operation, Newman) | **344 / 344** | [`evidence/`](evidence/) |
-| Conformance, fast profile (every `ci` run) | 246 / 246 | `devlog/ci.jsonl` |
+| Conformance, full profile (acceptance, security, webhooks, race, Schemathesis with 500 examples per operation, Newman) | **379 / 379** | [`evidence/`](evidence/) |
+| Conformance, fast profile (every `ci` run) | 273 / 273 | `devlog/ci.jsonl` |
 | RSpec: request flows, outbox jobs, core, committee contract walk, a 50-thread race against a real Puma | 39 / 39 | `make test` |
 | Line coverage (SimpleCov) | 96.5 % (gate 85 %) | `coverage/` |
 | RuboCop (rails-omakase + rubocop-rspec) · Brakeman · bundler-audit · Zeitwerk | 0 offenses · 0 warnings · 0 advisories · ok | `make ci` |

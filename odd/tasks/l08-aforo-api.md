@@ -1,6 +1,6 @@
 # L08 Aforo API in Ruby on Rails
 
-Objective: Implement the full Aforo contract (1.0.0, then 1.1.0) on Rails 8.1 with SQLite as the production database and Solid Queue, green on the shared conformance suite.
+Objective: Implement the full Aforo contract (1.0.0, then 1.1.0, then 2.0.0) on Rails 8.1 with SQLite as the production database and Solid Queue, green on the shared conformance suite.
 Branch: `main`
 Delivery: direct merge to main after local `make ci` (protocol §2.1, no pull requests)
 Runner: `python scripts/run_ci.py ci`
@@ -19,6 +19,7 @@ Sources: `00a/01-planificacion/27b-portafolio-fichas/L08-ref-api-rails.md` (piec
 - S10 Docs: ADRs "SQLite en producción: límites medidos", "Solid Queue en lugar de Redis/Sidekiq", "Committee: la spec valida cada prueba"; README EN/ES; `aforo.impl.yaml`.
 - S11 Protocol obligations: devlog v1, seguimiento-v2, `portfolio.yaml`, local gates, §9.
 - S12 Contract 1.1.0 (r1-aforo-spec `v1.1.0`, `docs/spec.md` RN-09, RN-12, RN-13, RN-14, §3.8): "a PATCH of an event, a venue or a member that changes no field is a no-op. After the same checks as today (auth, validation, If-Match, editability), it answers 200 with the current representation, keeps `version` and the ETag, writes NO audit entry and emits NO webhook." and "the iCal feed writes `DTSTART:YYYYMMDDTHHMMSSZ` and `DTEND:YYYYMMDDTHHMMSSZ` in UTC. No `TZID` anywhere and no `VTIMEZONE` component."
+- S13 Contract 2.0.0 (r1-aforo-spec `v2.0.0`, `docs/spec.md` RN-15, RN-12, §3.1, §3.5, §3.9; `docs/migration-2.0.md`): "`addMember` (`POST /orgs/{orgId}/members`, owner): It ALWAYS answers `202` with an `Invitation` `{id, orgId, email (lower case), role, status, createdAt, expiresAt (= createdAt + 7 days, business clock)}`, with `Location: /api/v1/orgs/{orgId}/invitations/{id}` and no ETag." and "It MUST NOT look up whether the email has an account or is a member"; rate limit `invite` "20 `addMember` requests per user per 600 s, counted for every request whatever the outcome"; owner list and revoke, invitee list and accept, audit `invitation.create`, `invitation.revoke`, `invitation.accept` and `membership.create`; `/__test__/reset` clears invitations and the invite limiter; calendar tokens belong to the organization (case 113).
 
 ## Tasks
 | ID | Task | Specs | Route | Status | Commit |
@@ -34,6 +35,7 @@ Sources: `00a/01-planificacion/27b-portafolio-fichas/L08-ref-api-rails.md` (piec
 | T9 | Review ADRs tagged revisable-por-miguel (0001-0005) | S10 | user | needs-miguel (accept or change each ADR) | |
 | T10 | Make the repository public when decided | S1 | user | needs-miguel (kept private by Miguel's instruction) | |
 | T11 | Follow contract 1.1.0: no-op PATCH (#7), iCal in UTC (#15); confirm #16-#18 with the suite; fix the stale read the Linux race exposed | S12, S3 | inline | done (RED then GREEN in the own suite, full 350/350 on 1638695, tag v1.0.1) | 15d12ff, 1638695 |
+| T12 | Follow contract 2.0.0: uniform invitations (RN-15, issue #3), invite rate limit, invitations table (migration); confirm the revoke erratum (113) | S13 | inline | done (RED then GREEN in the own suite, full 379/379 and fast 273/273 on f7957b0, tag v1.1.0) | f7957b0 |
 
 ## Log
 - L1 (2026-11-21) Request (Miguel, AskUserQuestion), verbatim: "Yes, L51 → L04 → L02 → L08".
@@ -42,3 +44,4 @@ Sources: `00a/01-planificacion/27b-portafolio-fichas/L08-ref-api-rails.md` (piec
 - L4 (2026-11-21) Portfolio manager relayed Miguel's instruction to finish L08 to §9 and stop; nothing else is started after it.
 - L5 (2026-11-21) Spec 1.1.0 brief from the portfolio manager: #7 and #15 change in L08, #16-#18 expected compliant (calendar tokens belong to the organization: no per-user owner check). Ruby is not installed on this machine any more, so the gate and the API ran in a Docker dev container (`ruby:4.0.10-slim`, gems in a named volume), authorized by the brief; the suite ran on the host. RED observed (no-op PATCH spec, iCal unit and request specs), then GREEN.
 - L6 (2026-11-21) The Linux container exposed a pre-existing stale read: the own race spec failed 3 of 3 on main (41 confirmed on 20 seats) and the suite failed RACE-01, -02, -05 (121 confirmed on 50 seats). Cause: the request's query cache answered the in-transaction event read from the row `visible_event!` loaded before BEGIN, and Rails' lazy BEGIN IMMEDIATE came only at the first write. Fix 1638695: `tx` runs uncached; race spec 3 of 3 green, suite race 5/5. Full profile 350/350 (acceptance 59, security 135, webhooks 6, race 5, contract 47, newman 98) on 1638695.
+- L7 (2026-11-21) Spec 2.0.0 brief from the portfolio manager (issue #3, Miguel's decision relayed: "Sí, corrige la filtración, no podemos mantener. Corrige la filtración."). Same Docker dev container setup as L5, authorized for this patch only (gems volume `l08-gems`; the 1.1 volume no longer existed). RED observed (7 failing examples: the invitation request specs, the committee walk, the member flow and the limiter sweep unit spec), then GREEN. The limiter's sweep dropped every window older than 60 s, which would have reset the 600-second invite window after a minute; each window now keeps its own length. Calendar-token revoke was already org-scoped (no change).

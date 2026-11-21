@@ -37,7 +37,7 @@ fixes the full conformance profile was run again on a clean tree; the evidence c
 | S9 | low | Keys from one SHA-256 of the operator key; no AAD | **Justified for 1.0** (≥ 32 characters, domain-separated); HKDF, AAD and key versions are a 1.1 item, as in the L02 twin. |
 | S10 | low | Public `/metrics`, `/readyz`, feed without rate limit | **Documented** (edge blocks `/metrics`); the contract's limit policies do not cover them. |
 | S11 | low | The seed path is allow-listed in gitleaks as a whole | **Justified.** The file is a byte-for-byte copy of the pinned spec's seed, and a spec fails if it drifts, so a new secret cannot enter it unnoticed. |
-| S12 | info | Access tokens live 15 min after logout; owners can probe emails via addMember | **Accepted** (spec and oracle behaviour). |
+| S12 | info | Access tokens live 15 min after logout; owners can probe emails via addMember | **Accepted** (spec and oracle behaviour). **The email probe is closed by contract 2.0.0 (#3, RN-15):** addMember is a uniform invitation (`202` for any email, no account lookup). |
 
 ## Architecture and spec (3 high, 6 medium, 8 low)
 

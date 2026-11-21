@@ -44,6 +44,11 @@ query cache answered the in-transaction event read from the row loaded before `B
 lazy `BEGIN IMMEDIATE` came only at the first write: a stale seat count and lost updates. The
 Windows runs never showed it; the Linux container did (the race spec failed 3 of 3 on 1.0.0).
 
+The invitation writes of spec 2.0 (1.1.0) use the same uncached IMMEDIATE `tx`: `addMember` reads
+the pending invitation for (org, lower-case email) and creates one only if there is none, and
+`accept` checks the invitation and the membership before writing both, so two concurrent requests
+for the same email cannot create two pending invitations or two memberships.
+
 ## Consequences
 
 Measured with `scripts/measure_race.py` (Puma 5 threads, one process, Windows 11, Ruby 4.0.10

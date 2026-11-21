@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-![conformance](https://img.shields.io/badge/aforo%20conformance-344%2F344-brightgreen)
+![conformance](https://img.shields.io/badge/aforo%20conformance-379%2F379-brightgreen)
 ![coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
 ![ruby](https://img.shields.io/badge/ruby-4.0-red)
 ![rails](https://img.shields.io/badge/rails-8.1-red)
@@ -10,7 +10,7 @@
 
 Una API de reservas para eventos con aforo limitado (charlas, talleres, salas) que nunca vende un
 asiento que no tiene. Implementa el [contrato Aforo 2.0.0](https://github.com/Trysac/r1-aforo-spec)
-(OpenAPI 3.1, 41 operaciones) sobre Rails 8.1 y la califica la suite de conformidad de caja negra
+(OpenAPI 3.1, 45 operaciones) sobre Rails 8.1 y la califica la suite de conformidad de caja negra
 de la familia. Es el gemelo de R1 de **una persona, cero infraestructura**: SQLite es la base de
 datos de producción, Solid Queue envía los webhooks dentro de Puma y todo el servicio es un proceso
 y dos archivos SQLite. Es la respuesta honesta a "¿cuándo no necesito PostgreSQL?", con la
@@ -20,8 +20,8 @@ estampida de 300 clientes como prueba.
 
 | Verificación | Resultado | Evidencia |
 |---|---|---|
-| Conformidad, perfil completo (aceptación, seguridad, webhooks, carrera, Schemathesis con 500 ejemplos por operación, Newman) | **344 / 344** | [`evidence/`](evidence/) |
-| Conformidad, perfil rápido (cada `ci`) | 246 / 246 | `devlog/ci.jsonl` |
+| Conformidad, perfil completo (aceptación, seguridad, webhooks, carrera, Schemathesis con 500 ejemplos por operación, Newman) | **379 / 379** | [`evidence/`](evidence/) |
+| Conformidad, perfil rápido (cada `ci`) | 273 / 273 | `devlog/ci.jsonl` |
 | RSpec: flujos de petición, jobs del outbox, núcleo, recorrido de contrato con committee, carrera de 50 hilos contra un Puma real | 39 / 39 | `make test` |
 | Cobertura de líneas (SimpleCov) | 96,5 % (umbral 85 %) | `coverage/` |
 | RuboCop (rails-omakase + rubocop-rspec) · Brakeman · bundler-audit · Zeitwerk | 0 ofensas · 0 avisos · 0 avisos de seguridad · ok | `make ci` |

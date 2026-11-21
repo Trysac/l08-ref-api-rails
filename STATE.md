@@ -1,7 +1,7 @@
 # Aforo API Ruby on Rails — state
 
-Last update: 2026-11-21 (v1.0.1 released on contract 1.1.0; full conformance 350/350 on 1638695 in the Linux dev container; repo private)
-Phase: F6 — Released 1.0.1 (contract 1.1.0); publication and Docker phase wait on Miguel
+Last update: 2026-11-21 (v1.1.0 released on contract 2.0.0; full conformance 379/379 on f7957b0 in the Linux dev container; repo private)
+Phase: F6 — Released 1.1.0 (contract 2.0.0); publication and Docker phase wait on Miguel
 
 ## Waiting on Miguel
 - Review ADRs 0001-0005 tagged revisable-por-miguel (since 2026-11-21; ref odd/tasks/l08-aforo-api.md T9)
@@ -18,5 +18,5 @@ none
 ## Blocks
 | Block | Content | Status | Verify |
 |---|---|---|---|
-| B1 | Full Aforo contract 1.1.0 in Ruby on Rails on SQLite, green on the conformance suite | done (350/350, v1.0.1) | `python scripts/run_ci.py ci && python scripts/run_ci.py e2e` |
+| B1 | Full Aforo contract 2.0.0 in Ruby on Rails on SQLite, green on the conformance suite | done (379/379, v1.1.0) | `python scripts/run_ci.py ci && python scripts/run_ci.py e2e` |
 | DP | Docker phase (image, compose, ZAP, Linux bench, Litestream in the image) | needs-miguel | `odd/tasks/docker-phase.md` |

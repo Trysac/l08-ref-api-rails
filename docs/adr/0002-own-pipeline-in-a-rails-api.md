@@ -42,6 +42,13 @@ argon2 slots live in the one Puma process. With Puma's cluster mode (Linux, dock
 each worker would hold its own copy and a user's 120/min would become 120 per worker; D4 keeps one
 worker, or moves the windows into SQLite (one small write per request) before adding workers.
 
+Spec 2.0 (1.1.0 of this twin): `addMember` carries a second per-user policy, `invite` (20 per user
+per 600 s), as the route default `aforo_user`. `user_limit` hits it right after the `user` limit, so
+every `addMember` request counts whatever its outcome, and both policies are listed in each
+`RateLimit-Policy` and `RateLimit` header. The limiter's once-a-minute sweep used to drop every
+window older than 60 s; each window now keeps its own length, or the 600-second `invite` window
+would have reset after a minute (pinned by a unit spec).
+
 ## Consequences
 
 - Good: 344/344 on the conformance suite; the precedence reads top to bottom in one class.
