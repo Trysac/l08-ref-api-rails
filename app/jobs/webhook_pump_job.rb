@@ -12,11 +12,24 @@ class WebhookPumpJob < ApplicationJob
   RETRY_MINUTES = [ 1, 2, 4, 8, 16, 32 ].freeze
   MAX_ATTEMPTS = 7
   LEASE_MS = 30_000
+  ATTEMPT_DEADLINE = 8 # seconds for the whole attempt, well inside the lease (review C1/S1)
+  MAX_RESPONSE_BYTES = 64 * 1024 # the body is drained up to this, then dropped
   QUEUE_COLUMNS = %w[seq uid webhook_id org_id resource_id status due_unix_ms lease_until_unix_ms].freeze
 
-  Job = Data.define(:delivery, :url, :secret)
+  Job = Data.define(:delivery, :url, :secret, :lease)
+
+  # Delayed wake-ups already scheduled in this process, per queue (review C4): a queue holds at
+  # most one delayed pump for a given due time. After a restart the recurring sweep takes over.
+  WAKEUPS = Concurrent::Map.new
 
   def self.now_ms = (Time.now.to_f * 1000).to_i
+
+  def self.wake_at(webhook_id, resource_id, due_ms)
+    key = "#{webhook_id}:#{resource_id}"
+    return if (WAKEUPS[key] || 0) >= due_ms && WAKEUPS[key].to_i > now_ms
+    WAKEUPS[key] = due_ms
+    set(wait_until: Time.at(due_ms / 1000.0)).perform_later(webhook_id, resource_id)
+  end
 
   def perform(webhook_id, resource_id)
     loop do
@@ -24,13 +37,13 @@ class WebhookPumpJob < ApplicationJob
       return if head.nil?
       now_ms = self.class.now_ms
       if head.due_unix_ms > now_ms
-        self.class.set(wait_until: Time.at(head.due_unix_ms / 1000.0)).perform_later(webhook_id, resource_id)
+        self.class.wake_at(webhook_id, resource_id, head.due_unix_ms)
         return
       end
       job = lease(head)
       return if job.nil? && head.lease_until_unix_ms >= now_ms # leased elsewhere: that attempt reschedules
       next if job.nil?
-      record(job.delivery.uid, attempt(job))
+      record(job, attempt(job))
     end
   end
 
@@ -38,12 +51,14 @@ class WebhookPumpJob < ApplicationJob
 
   def app = Aforo::App
 
-  # Takes the head for this attempt; a missing or inactive subscription fails it instead.
+  # Takes the head for this attempt (the lease value is its token); a missing or inactive
+  # subscription fails it instead.
   def lease(head)
     ActiveRecord::Base.transaction do
       now_ms = self.class.now_ms
+      token = now_ms + LEASE_MS
       rows = WebhookDelivery.where(seq: head.seq, status: "pending").where("lease_until_unix_ms < ?", now_ms)
-                            .update_all(lease_until_unix_ms: now_ms + LEASE_MS)
+                            .update_all(lease_until_unix_ms: token)
       next nil if rows.zero?
       w = WebhookSubscription.find_by(uid: head.webhook_id)
       if w.nil? || !w.active
@@ -52,22 +67,31 @@ class WebhookPumpJob < ApplicationJob
       end
       secret = app.box.open(w.sealed_secret) # nil: a failed attempt that backs off, never a stuck queue
       Rails.logger.error("webhook #{w.uid} secret cannot be opened (AFORO_WEBHOOK_SECRET_KEY changed?)") if secret.nil?
-      Job.new(WebhookDelivery.find_by!(seq: head.seq), w.url, secret)
+      Job.new(WebhookDelivery.find_by!(seq: head.seq), w.url, secret, token)
     end
   end
 
-  # One POST; 0 means a transport error or a refused URL. Any failure is a counted attempt.
+  # One POST under a hard deadline; 0 means a transport error, a refused URL or a timeout. The
+  # response body is drained up to MAX_RESPONSE_BYTES and dropped. Any failure is a counted attempt.
   def attempt(job)
     return 0 if job.secret.nil?
     uri = URI.parse(job.url)
+    Timeout.timeout(ATTEMPT_DEADLINE) { post(job, uri) }
+  rescue StandardError, Timeout::Error => e
+    # Scheme, host and path only: a query string may carry the receiver's token.
+    Rails.logger.warn("webhook attempt #{job.delivery.uid} to #{uri&.scheme}://#{uri&.host}#{uri&.path} failed: #{e.class}: #{e.message}")
+    0
+  end
+
+  def post(job, uri)
     target = resolve_target(uri)
     return 0 if target.nil?
-    http = Net::HTTP.new(uri.host, uri.port)
+    http = Net::HTTP.new(uri.host, uri.port, nil) # no proxy: the connection stays pinned to the checked address
     http.ipaddr = target if target != uri.host # connect to the checked address; Host and SNI keep the name
     http.use_ssl = uri.scheme == "https"
     http.open_timeout = 3
-    http.read_timeout = 10
-    http.write_timeout = 10
+    http.read_timeout = 5
+    http.write_timeout = 5
     body = job.delivery.body
     req = Net::HTTP::Post.new(uri.request_uri.presence || "/")
     req["Content-Type"] = "application/json"
@@ -77,11 +101,16 @@ class WebhookPumpJob < ApplicationJob
     req["Aforo-Signature"] = Aforo::Crypto.webhook_signature(job.secret, Time.now.to_i, body)
     req["traceparent"] = "00-#{job.delivery.trace_id}-#{Aforo::Crypto.random_hex(8)}-01"
     req.body = body
-    http.request(req).code.to_i
-  rescue StandardError => e
-    # Scheme, host and path only: a query string may carry the receiver's token.
-    Rails.logger.warn("webhook attempt #{job.delivery.uid} to #{uri&.scheme}://#{uri&.host}#{uri&.path} failed: #{e.class}: #{e.message}")
-    0
+    http.start do |conn|
+      conn.request(req) do |res|
+        read = 0
+        res.read_body do |chunk|
+          read += chunk.bytesize
+          break if read > MAX_RESPONSE_BYTES
+        end
+        return res.code.to_i
+      end
+    end
   end
 
   # Resolved and checked right before connecting (DNS rebinding guard); test mode allows loopback.
@@ -93,11 +122,13 @@ class WebhookPumpJob < ApplicationJob
     Aforo::Crypto.system_resolve(host).find { |a| Aforo::Crypto.global_ip?(a) }
   end
 
-  # 2xx succeeded; otherwise back-off, failed after 7.
-  def record(uid, status)
+  # 2xx succeeded; otherwise back-off, failed after 7. Only the pump that still holds the lease
+  # records (review C1): a stale attempt that outlived its lease changes nothing.
+  def record(job, status)
     outcome = ActiveRecord::Base.transaction do
-      d = WebhookDelivery.find_by(uid: uid)
+      d = WebhookDelivery.find_by(uid: job.delivery.uid)
       next nil if d.nil? # dropped meanwhile (webhook deleted or state reset)
+      next nil if d.lease_until_unix_ms != job.lease # another pump owns it now
       d.attempts += 1
       d.response_status = status.zero? ? nil : status
       d.last_attempt_at = app.now
@@ -121,6 +152,6 @@ class WebhookPumpJob < ApplicationJob
     end
     Aforo::Metrics.attempt(outcome) if outcome
   rescue StandardError => e
-    Rails.logger.error("webhook attempt #{uid} could not be recorded: #{e.class}: #{e.message}")
+    Rails.logger.error("webhook attempt #{job.delivery.uid} could not be recorded: #{e.class}: #{e.message}")
   end
 end

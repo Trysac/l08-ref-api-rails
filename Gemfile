@@ -37,5 +37,4 @@ group :test do
   gem "simplecov", require: false
   gem "committee-rails", "~> 0.10"
   gem "webmock", "~> 3.36"
-  gem "vcr", "~> 6.4"
 end

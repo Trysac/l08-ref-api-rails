@@ -10,6 +10,7 @@ Standard library only; Litestream is the per-user binary in ~/.toolchains/litest
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import sqlite3
@@ -57,6 +58,18 @@ def litestream() -> str:
 def counts(db: Path) -> dict[str, int]:
     with sqlite3.connect(db) as c:
         return {t: c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in TABLES}  # noqa: S608 (fixed names)
+
+
+def checksums(db: Path) -> dict[str, str]:
+    """SHA-256 of every row of each table in rowid order: contents, not just counts (review A9)."""
+    out = {}
+    with sqlite3.connect(db) as c:
+        for t in TABLES:
+            h = hashlib.sha256()
+            for row in c.execute(f"SELECT * FROM {t} ORDER BY rowid"):  # noqa: S608 (fixed names)
+                h.update(repr(row).encode())
+            out[t] = h.hexdigest()[:16]
+    return out
 
 
 def size_mb(paths: list[Path]) -> float:
@@ -119,13 +132,15 @@ def main() -> int:
                         capture_output=True, text=True, check=False)
     restore_ms = round((time.perf_counter() - t0) * 1000)
     restored_counts = counts(restored) if rc.returncode == 0 and restored.exists() else {}
+    same_rows = rc.returncode == 0 and restored.exists() and checksums(restored) == checksums(db)
     result = {
         "litestream": Path(litestream()).parent.name,
         "replica": "local directory (type: file), no cloud",
         "bookingsWritten": booked,
         "restoreMs": restore_ms,
         "restoreExit": rc.returncode,
-        "restoredMatches": restored_counts == original,
+        "restoredMatches": restored_counts == original and same_rows,
+        "comparison": "row counts and a SHA-256 of every row, per table",
         "rows": original,
         "dataFilesMB": size_mb([db, Path(f"{db}-wal"), Path(str(db).replace(".sqlite3", "-queue.sqlite3"))]),
         "replicaMB": size_mb([replica]),

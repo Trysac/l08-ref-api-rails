@@ -26,5 +26,5 @@ commands:
   seed: make seed
   test: make test
   conformance: make e2e
-  bench: make bench # the stampede and its spread baseline (scripts/measure_race.py)
+  bench: make bench # the stampede and its spread baseline; the R1 k6 fixed profile is docker-phase D4
 port: 8080 # the default AFORO_PORT; make up and the suite use 20880 (block 20800-20899)

@@ -1,3 +1,5 @@
+require "ipaddr"
+
 module Aforo
   # X-Request-Id on every response (spec §3.7): the client's value when it is 1..128 printable
   # ASCII characters, otherwise a new UUID. Replaces ActionDispatch::RequestId, which rewrites it.
@@ -7,6 +9,8 @@ module Aforo
     LOOPBACK_HOSTS = %w[127.0.0.1 localhost [::1] ::1].freeze
 
     def initialize(app) = @app = app
+
+    def loopback_peer?(addr) = addr.to_s.empty? || (IPAddr.new(addr).loopback? rescue false) || addr.to_s.start_with?("::ffff:127.")
 
     def call(env)
       unless ActionDispatch::Request::HTTP_METHODS.include?(env["REQUEST_METHOD"])
@@ -18,7 +22,8 @@ module Aforo
       given = env["HTTP_X_REQUEST_ID"].to_s
       id = PRINTABLE.match?(given) ? given : SecureRandom.uuid
       env["action_dispatch.request_id"] = id
-      if Aforo::App.test_mode? && !LOOPBACK_HOSTS.include?(env["SERVER_NAME"].to_s)
+      # Test mode hands out tokens: loopback Host names and loopback peers only (reviews S14, S4).
+      if Aforo::App.test_mode? && (!LOOPBACK_HOSTS.include?(env["SERVER_NAME"].to_s) || !loopback_peer?(env["REMOTE_ADDR"]))
         return [ 400, { "x-request-id" => id, "content-type" => "text/plain" }, [ "loopback hosts only in test mode\n" ] ]
       end
       status, headers, body = @app.call(env)

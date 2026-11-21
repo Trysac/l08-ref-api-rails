@@ -152,7 +152,13 @@ class ApplicationController < ActionController::API
     @pump = Set.new
     @subs = {}
     result = ActiveRecord::Base.transaction(&block)
-    @pump.each { |webhook_id, resource_id| WebhookPumpJob.perform_later(webhook_id, resource_id) }
+    @pump.each do |webhook_id, resource_id|
+      WebhookPumpJob.perform_later(webhook_id, resource_id)
+    rescue StandardError => e
+      # The change is committed: a failed wake-up must not turn it into a 500 (review C2); the
+      # recurring sweep pumps the queue within 30 s.
+      Rails.logger.error("outbox wake-up for #{webhook_id}:#{resource_id} failed: #{e.class}: #{e.message}")
+    end
     result
   end
 
@@ -271,6 +277,7 @@ class ApplicationController < ActionController::API
   end
 
   def render_internal(error)
+    Aforo::Metrics.busy if error.is_a?(SQLite3::BusyException) || error.cause.is_a?(SQLite3::BusyException)
     Rails.logger.error("unhandled error on #{request.method} #{request.path}: #{error.class}: #{error.message}\n#{error.backtrace&.first(8)&.join("\n")}")
     render_problem(Aforo::Problem.new("internal-error"))
   end

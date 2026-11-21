@@ -32,10 +32,10 @@ estampida de 300 clientes como prueba.
 `make bench` suelta 300 clientes a la vez (un asiento cada uno) contra la app en marcha, cinco
 rondas ([ADR 0001](docs/adr/0001-sqlite-in-production-measured-limits.md)):
 
-| Escenario | p50 | p99 | Errores busy | Invariantes |
+| Escenario | p50 | p99 | 5xx (timeouts busy contados) | Invariantes |
 |---|---|---|---|---|
-| 300 clientes, un evento de 50 asientos | ≈ 2,2 s | ≈ 3,4 s | 0 | exactas: 50 confirmadas, 25 en espera, 225 llenas |
-| los mismos 300 clientes en 300 eventos | ≈ 2,4 s | ≈ 4,8 s | 0 | exactas |
+| 300 clientes, un evento de 50 asientos | ≈ 1,9 s | ≈ 2,9 s | 0 | exactas: 50 confirmadas, 25 en espera, 225 llenas |
+| los mismos 300 clientes en 300 eventos (línea base solo escrituras) | ≈ 2,2 s | ≈ 4,3 s | 0 | exactas |
 
 Cada reserva es una transacción `BEGIN IMMEDIATE` (lo que Rails 8.1 hace por defecto con SQLite,
 verificado en el adaptador), así que toma el cerrojo de escritura desde su primera sentencia: no
@@ -49,9 +49,9 @@ Windows; la imagen Linux lo activa.
 | Métrica (ficha, sección 11) | Valor |
 |---|---|
 | Contenedores para correrlo | 1 (Puma con Solid Queue dentro; sin servidor de base de datos ni de caché) |
-| Archivos de datos tras la semilla, el tráfico de la medición y 200 reservas | 7,65 MB (primaria + cola) |
-| Réplica Litestream de esos datos (directorio local) | 1,06 MB |
-| Restauración desde Litestream, verificada fila por fila | 66 ms |
+| Archivos de datos tras la semilla, 10 eventos y 200 reservas | 8,05 MB (primaria + cola) |
+| Réplica Litestream de esos datos (directorio local) | 1,37 MB |
+| Restauración desde Litestream, verificada con conteos y un hash de cada fila | 70 ms |
 
 Datos en [`docs/measurements/`](docs/measurements/).
 

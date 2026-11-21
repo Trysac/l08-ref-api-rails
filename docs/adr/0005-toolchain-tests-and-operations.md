@@ -14,14 +14,15 @@
   path`), never globally. The lockfile carries `x64-mingw-ucrt` and `x86_64-linux`.
 - **Passwords**: argon2id with the `argon2` gem, called through its raw binding
   (`Argon2::Ext.argon2id_hash_raw`, which releases the GVL) because the gem's API only takes
-  power-of-two memory and the spec needs m = 19456 KiB, t = 2, p = 1; PHC strings, at most four
-  hashes at once. The gem's own verifier accepts these hashes (tested).
+  power-of-two memory and the spec needs m = 19456 KiB, t = 2, p = 1; PHC strings, at most three
+  hashes at once (fewer than the five Puma threads, with a 5 s bounded wait that answers
+  429 instead of parking threads: review S2). The gem's own verifier accepts these hashes (tested).
 - **Tokens**: the `jwt` gem, `algorithm: "ES256"` explicit on decode, `kid` pinned, forbidden
   headers rejected, expiry checked on the business clock, and only canonical base64url accepted
   (the gem tolerates a non-canonical last character; found by a test).
 - **Tests**: RSpec 8.1, SimpleCov (≥ 85 % lines, branch coverage reported), committee (ADR
   0004), WebMock for webhook receivers, an own race with 50 threads (`Concurrent::Promises`)
-  against a real Puma. VCR is not used: the receivers are the tests' own stubs, so recording
+  against a real Puma. VCR is not used (nor a dependency): the receivers are the tests' own stubs, so recording
   cassettes would only replay what the stub already says (u642 has nothing to redact).
 - **Mutation testing**: not run. `mutant` needs a licence (free for open source after
   registration, an account to create), so the sheet's alternative applies: skipped and documented.

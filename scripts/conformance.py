@@ -36,9 +36,13 @@ EXE = ".exe" if os.name == "nt" else ""
 def _sha() -> str:
     out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True,
                          check=False)
-    dirty = subprocess.run(["git", "status", "--porcelain", "--", "src"], cwd=ROOT,
+    # Anything that changes the running app counts (review A1: the L02 copy looked at src/ only).
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", "app", "lib", "config", "bin", "db", "Gemfile", "Gemfile.lock"], cwd=ROOT,
                            capture_output=True, text=True, check=False).stdout.strip()
-    return out.stdout.strip() + ("-dirty" if dirty else "")
+    sha = out.stdout.strip()
+    if not sha:
+        raise SystemExit("no git commit to attribute the evidence to")
+    return sha + ("-dirty" if dirty else "")
 
 
 def binary() -> list[str]:
@@ -150,7 +154,7 @@ def main() -> int:
         text = summary.read_text(encoding="utf-8")
         try:  # tie the evidence to the commit it measured (review A23)
             data = json.loads(text)
-            data["implementation"] = {"repo": "l02-ref-api-aspnet-core", "commit": _sha()}
+            data["implementation"] = {"repo": "l08-ref-api-rails", "commit": _sha()}
             text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
         except json.JSONDecodeError:
             pass

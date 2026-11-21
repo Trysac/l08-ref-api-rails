@@ -28,8 +28,12 @@ Solid Cache for availability, so the twin needs no Redis.
 - **Solid Cache is not used.** Availability is one row by primary key (with an ETag and 304); a
   cache would add a third SQLite file and an invalidation write on the booking's path for no
   measured gain. The gem was removed.
-- Attempts connect with a fresh `Net::HTTP` per attempt (`Connection: close`) to the address the
-  SSRF guard just checked (`ipaddr`), keeping the host name for TLS; no redirects.
+- Attempts connect with a fresh `Net::HTTP` per attempt (`Connection: close`, no proxy) to the
+  address the SSRF guard just checked (`ipaddr`), keeping the host name for TLS; no redirects.
+  An attempt has a hard 8 s deadline (inside the 30 s lease) and drains at most 64 KiB of the
+  response; only the pump that still holds the lease records the outcome, so a stale attempt can
+  neither double-count nor clear another pump's lease (reviews C1, S1). A queue keeps at most one
+  delayed wake-up per due time (C4).
 
 ## Consequences
 
@@ -37,9 +41,9 @@ Solid Cache for availability, so the twin needs no Redis.
 - Good: the job queue is inspectable with SQL and survives restarts with the volume.
 - Bad: fairness across organizations is Solid Queue's FIFO, not an explicit round-robin (the L02
   dispatcher has one). With one tenant's dead endpoint, its pumps occupy at most the four
-  threads for one 10 s timeout each before backing off.
+  threads for one 8 s attempt deadline each before backing off.
 - Bad: async mode shares the GVL with Puma; under heavy webhook traffic the request threads feel
-  it. On Linux, Solid Queue can run as forked processes (`bin/jobs`) if that shows up (D6).
+  it. On Linux, Solid Queue can run as forked processes (`bin/jobs`) if that shows up (D4).
 
 ## Validation
 

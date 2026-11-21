@@ -2,9 +2,10 @@
   "litestream": "litestream-0.5.18",
   "replica": "local directory (type: file), no cloud",
   "bookingsWritten": 200,
-  "restoreMs": 66,
+  "restoreMs": 70,
   "restoreExit": 0,
   "restoredMatches": true,
+  "comparison": "row counts and a SHA-256 of every row, per table",
   "rows": {
     "users": 214,
     "memberships": 230,
@@ -14,7 +15,7 @@
     "idempotency_records": 200,
     "webhook_deliveries": 210
   },
-  "dataFilesMB": 7.65,
-  "replicaMB": 1.06,
+  "dataFilesMB": 8.05,
+  "replicaMB": 1.37,
   "note": "restore time on this laptop (NVMe, Windows 11); the data set is the seed plus 10 events and 200 bookings"
 }

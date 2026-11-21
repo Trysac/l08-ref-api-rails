@@ -11,11 +11,11 @@
       "clientErrors": 0,
       "clientErrorTypes": [],
       "invariantsHold": true,
-      "p50ms": 1644.1,
-      "p95ms": 2479.7,
-      "p99ms": 2533.8,
-      "maxms": 2593.4,
-      "busyErrors": 0
+      "p50ms": 1650.8,
+      "p95ms": 2521.0,
+      "p99ms": 2593.3,
+      "maxms": 2613.1,
+      "busyExceptions": 0.0
     },
     {
       "confirmed": 50,
@@ -25,11 +25,11 @@
       "clientErrors": 0,
       "clientErrorTypes": [],
       "invariantsHold": true,
-      "p50ms": 1728.8,
-      "p95ms": 2706.5,
-      "p99ms": 2779.9,
-      "maxms": 2799.0,
-      "busyErrors": 0
+      "p50ms": 1883.0,
+      "p95ms": 3084.6,
+      "p99ms": 3198.5,
+      "maxms": 3208.3,
+      "busyExceptions": 0.0
     },
     {
       "confirmed": 50,
@@ -39,11 +39,11 @@
       "clientErrors": 0,
       "clientErrorTypes": [],
       "invariantsHold": true,
-      "p50ms": 2263.1,
-      "p95ms": 3378.2,
-      "p99ms": 3459.3,
-      "maxms": 3484.2,
-      "busyErrors": 0
+      "p50ms": 2206.5,
+      "p95ms": 3497.3,
+      "p99ms": 3574.6,
+      "maxms": 3599.7,
+      "busyExceptions": 0.0
     },
     {
       "confirmed": 50,
@@ -53,11 +53,11 @@
       "clientErrors": 0,
       "clientErrorTypes": [],
       "invariantsHold": true,
-      "p50ms": 2315.5,
-      "p95ms": 3272.1,
-      "p99ms": 3356.6,
-      "maxms": 3364.3,
-      "busyErrors": 0
+      "p50ms": 1868.3,
+      "p95ms": 2761.7,
+      "p99ms": 2853.1,
+      "maxms": 2857.6,
+      "busyExceptions": 0.0
     },
     {
       "confirmed": 50,
@@ -67,16 +67,17 @@
       "clientErrors": 0,
       "clientErrorTypes": [],
       "invariantsHold": true,
-      "p50ms": 2669.3,
-      "p95ms": 3614.4,
-      "p99ms": 3729.9,
-      "maxms": 3737.8,
-      "busyErrors": 0
+      "p50ms": 1884.8,
+      "p95ms": 2814.7,
+      "p99ms": 2864.8,
+      "maxms": 2897.7,
+      "busyExceptions": 0.0
     }
   ],
   "allInvariantsHold": true,
-  "p99msMedian": 3356.6,
-  "busyErrorsTotal": 0,
+  "p99msMedian": 2864.8,
+  "serverErrorsTotal": 0,
+  "busyExceptionsTotal": 0.0,
   "refusedConnectsTotal": 0,
   "store": "SQLite (the production database of this twin), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads, one process"
 }

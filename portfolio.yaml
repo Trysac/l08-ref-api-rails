@@ -18,13 +18,13 @@ links:
 problem: 'Small teams default to PostgreSQL and Redis; the question is when SQLite alone is enough, under real concurrency.'
 outcomes:
   - 'Full Aforo conformance profile 344/344 (acceptance, security, webhooks, race, Schemathesis, Newman): evidence/.'
-  - '300 simultaneous clients on one 50-seat event: exact counts in every round, 0 busy errors, p99 about 3.4 s, with every booking one BEGIN IMMEDIATE transaction (Rails 8.1 default, verified).'
-  - 'One process, two SQLite files: Solid Queue delivers webhooks inside Puma; Litestream restores the data in 66 ms, verified row for row.'
+  - '300 simultaneous clients on one 50-seat event: exact counts in every round, 0 5xx (busy timeouts counted), p99 about 2.9 s, with every booking one BEGIN IMMEDIATE transaction (Rails 8.1 default, verified).'
+  - 'One process, two SQLite files: Solid Queue delivers webhooks inside Puma; Litestream restores the data in 70 ms, verified by a hash of every row.'
 evidence:
   - { kind: conformance, source: evidence/2026-11-21/conformance-L08.json, date: '2026-11-21' }
   - { kind: benchmark, source: docs/measurements/race.json, date: '2026-11-21' }
 highlights: [sqlite-in-production, solid-queue, immediate-transactions, conformance-suite]
-visibility: public
+visibility: public # the target once Miguel publishes it; the repository is private until then
 draft: true
 commercial:
   name: Aforo API Rails

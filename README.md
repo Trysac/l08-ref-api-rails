@@ -32,10 +32,10 @@ stampede as the test.
 `make bench` releases 300 clients at once (one seat each) against the running app, five rounds
 ([ADR 0001](docs/adr/0001-sqlite-in-production-measured-limits.md)):
 
-| Scenario | p50 | p99 | Busy errors | Invariants |
+| Scenario | p50 | p99 | 5xx (busy timeouts counted) | Invariants |
 |---|---|---|---|---|
-| 300 clients, one 50-seat event | ≈ 2.2 s | ≈ 3.4 s | 0 | exact: 50 confirmed, 25 waitlisted, 225 full |
-| the same 300 clients on 300 events | ≈ 2.4 s | ≈ 4.8 s | 0 | exact |
+| 300 clients, one 50-seat event | ≈ 1.9 s | ≈ 2.9 s | 0 | exact: 50 confirmed, 25 waitlisted, 225 full |
+| the same 300 clients on 300 events (writes-only baseline) | ≈ 2.2 s | ≈ 4.3 s | 0 | exact |
 
 Every booking is one `BEGIN IMMEDIATE` transaction (Rails 8.1's default for SQLite, verified in
 the adapter), so it holds the write lock from its first statement: no lost update, no retry
@@ -48,9 +48,9 @@ YJIT on Windows; the Linux image enables it.
 | Metric (sheet section 11) | Value |
 |---|---|
 | Containers to run it | 1 (Puma with Solid Queue inside; no database or cache server) |
-| Data files after the seed, the measurement's traffic and 200 bookings | 7.65 MB (primary + queue) |
-| Litestream replica of the same data (local directory) | 1.06 MB |
-| Restore from Litestream, verified row for row | 66 ms |
+| Data files after the seed, 10 events and 200 bookings | 8.05 MB (primary + queue) |
+| Litestream replica of the same data (local directory) | 1.37 MB |
+| Restore from Litestream, verified by row counts and a hash of every row | 70 ms |
 
 Raw data in [`docs/measurements/`](docs/measurements/).
 

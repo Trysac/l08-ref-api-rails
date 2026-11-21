@@ -120,7 +120,8 @@ def one_round(clients: int, capacity: int, events: int) -> dict[str, object]:
         "invariantsHold": len(results) == clients and confirmed == expect_confirmed and waitlisted == expect_waitlisted
                           and errors == 0 and seats == expect_confirmed,
         "p50ms": round(q[49], 1), "p95ms": round(q[94], 1), "p99ms": round(q[98], 1), "maxms": round(lat[-1], 1),
-        "busyErrors": sum(1 for r in results if r[0] == 503),
+        # SQLite busy past busy_timeout surfaces as a 500 and is counted by the app (review A5).
+        "busyExceptions": counter(after, "aforo_sqlite_busy") - counter(before, "aforo_sqlite_busy"),
     }
 
 
@@ -155,7 +156,8 @@ def main() -> int:
         "clients": args.clients, "capacity": args.capacity, "events": args.events, "rounds": rounds,
         "allInvariantsHold": all(r["invariantsHold"] for r in rounds),
         "p99msMedian": statistics.median(r["p99ms"] for r in rounds),
-        "busyErrorsTotal": sum(r["busyErrors"] for r in rounds),
+        "serverErrorsTotal": sum(r["serverErrors"] for r in rounds),
+        "busyExceptionsTotal": sum(r["busyExceptions"] for r in rounds),
         "refusedConnectsTotal": sum(r["clientErrors"] for r in rounds),
         "store": "SQLite (the production database of this twin), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads, one process",
     }

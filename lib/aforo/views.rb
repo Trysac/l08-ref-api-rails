@@ -61,8 +61,9 @@ module Aforo
 
     # Several bookings, computing each event's waitlist once.
     def bookings(items)
-      cache = {}
-      items.map { |b| booking(b, cache[b.event_id] ||= positions(b.event_id)) }
+      waiting = items.select { |b| b.status == Rules::WAITLISTED }.map(&:event_id).uniq
+      cache = waiting.to_h { |id| [ id, positions(id) ] } # only events with a waitlisted booking on the page (review C9)
+      items.map { |b| booking(b, cache[b.event_id]) }
     end
 
     def webhook(w)

@@ -62,12 +62,15 @@ module Aforo
     MEMORY = 19 * 1024
     ITERATIONS = 2
     LANES = 1
-    SLOTS = Concurrent::Semaphore.new(4)
+    # Fewer slots than Puma threads, and a bounded wait: a login burst answers 429 instead of
+    # parking every request thread (review S2).
+    SLOTS = Concurrent::Semaphore.new(3)
+    WAIT_SECONDS = 5
 
     module_function
 
     def derive(password, salt, memory, iterations, lanes, length)
-      SLOTS.acquire
+      raise Problem.new("rate-limited", headers: { "Retry-After" => "1" }) unless SLOTS.try_acquire(1, WAIT_SECONDS)
       begin
         out = FFI::MemoryPointer.new(:char, length)
         pwd = FFI::MemoryPointer.from_string(password)

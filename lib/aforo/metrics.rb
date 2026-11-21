@@ -13,12 +13,14 @@ module Aforo
           counter :webhook_attempts_total, comment: "Webhook attempts by resulting delivery status.", tags: %i[outcome]
           gauge :outbox_pending, comment: "Pending webhook deliveries."
           gauge :sqlite_busy_timeout_ms, comment: "SQLite busy_timeout of the primary database."
+          counter :sqlite_busy_total, comment: "Requests that failed because SQLite stayed busy past busy_timeout (answered 500)."
         end
       end
     end
 
     def booking(outcome) = Yabeda.aforo.bookings_total.increment({ outcome: outcome.to_s })
     def attempt(outcome) = Yabeda.aforo.webhook_attempts_total.increment({ outcome: outcome.to_s })
+    def busy = Yabeda.aforo.sqlite_busy_total.increment({})
 
     def render
       Yabeda.aforo.outbox_pending.set({}, WebhookDelivery.where(status: "pending").count)

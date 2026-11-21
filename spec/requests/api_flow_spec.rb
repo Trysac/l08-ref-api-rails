@@ -137,6 +137,12 @@ RSpec.describe "Aforo API flows", type: :request do
     member = login(Seed::EMMA)
     expect(call(:get, "#{org}/events?limit=3&status=published&from=2027-03-01T00:00:00Z&to=2027-04-01T00:00:00Z&q=api", token: member).status).to eq(200)
     expect(call(:get, "#{org}/events?status=bogus", token: member).status).to eq(400)
+    call(:get, "#{org}/events?status=finished&limit=100", token: member)
+    expect(body_json["data"].map { |e| e["status"] }.uniq).to eq([ "finished" ])
+    call(:get, "#{org}/events?q=API%20DESIGN%20%2311&limit=100", token: member)
+    expect(body_json["data"].map { |e| e["title"] }).to all(include("API Design #11"))
+    call(:get, "#{org}/events?venueId=#{Seed::NW_HALL}&status=cancelled", token: member)
+    expect(body_json["data"]).to all(include("status" => "cancelled"))
     expect(call(:get, "#{org}/events?from=yesterday", token: member).status).to eq(400)
 
     payload = { venueId: Seed::NW_HALL, title: "Workshop", start: "2027-03-20T14:00:00Z", end: "2027-03-20T16:00:00Z",
@@ -298,5 +304,8 @@ RSpec.describe "Aforo API flows", type: :request do
     expect(call(:post, "/__test__/users", json: { orgId: SecureRandom.uuid, count: 1, emailPrefix: "x" }).status).to eq(404)
     host! "attacker.example"
     expect(call(:get, "/healthz").status).to eq(400) # test mode answers loopback Host names only
+    host! "127.0.0.1"
+    process(:get, "/healthz", headers: { "REMOTE_ADDR" => "203.0.113.7" })
+    expect(response.status).to eq(400) # and loopback peers only
   end
 end

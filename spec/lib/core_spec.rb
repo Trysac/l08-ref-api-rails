@@ -154,6 +154,12 @@ RSpec.describe "Aforo core" do
       expect(Aforo::PasswordHasher.verify("plain", "x")).to be(false)
       # Interoperable: the gem's own verifier accepts the hash.
       expect(Argon2::Password.verify_password("correct horse battery", phc)).to be(true)
+      # The slots are bounded: when none frees up in time the request is told to retry (429).
+      stub_const("Aforo::PasswordHasher::WAIT_SECONDS", 0)
+      sem = Aforo::PasswordHasher::SLOTS
+      taken = sem.drain_permits
+      expect { Aforo::PasswordHasher.hash("x") }.to raise_error(Aforo::Problem) { |e| expect(e.code).to eq("rate-limited") }
+      sem.release(taken)
     end
 
     it "signs opaque strings strictly and seals secrets" do
@@ -237,8 +243,12 @@ RSpec.describe "Aforo core" do
   end
 
   it "keeps the shipped contract identical to the pinned spec, and every route covered" do
-    spec = Rails.root.join(".aforo-spec", "contract", "openapi.yaml")
-    expect(File.read(spec)).to eq(Aforo::Contract.read("openapi.yaml")) if File.exist?(spec)
+    pinned = Rails.root.join(".aforo-spec", "contract")
+    expect(pinned).to exist if ENV["CI"] # the pin is a CI prerequisite: a missing checkout must fail, not pass
+    { "openapi.yaml" => "openapi.yaml", "problems.yaml" => "problems.yaml", "seed/seed-v1.json" => "seed-v1.json" }.each do |spec, copy|
+      next unless pinned.join(spec).exist?
+      expect(Aforo::Contract.read(copy)).to eq(File.read(pinned.join(spec), encoding: "UTF-8")), "#{copy} drifted from the pinned spec"
+    end
     report, gaps = Aforo::Policies.report
     expect(gaps).to eq(0)
     expect(report).to include("| POST | `/api/v1/orgs/{orgId}/events/{eventId}/bookings` | Bearer (ES256) |")

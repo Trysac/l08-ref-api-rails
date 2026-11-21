@@ -91,4 +91,46 @@ RSpec.describe WebhookPumpJob, type: :request do
     perform_enqueued_jobs(only: described_class)
     expect(deliveries(hook).first.status).to eq("failed")
   end
+
+  it "bounds an attempt: a slow receiver times out and a stale pump records nothing" do
+    owner = login(Seed::AVA)
+    member = login(Seed::EMMA)
+    stub_request(:post, "http://127.0.0.1:9101/slow").to_raise(Timeout::Error)
+    hook = subscribe(owner, "http://127.0.0.1:9101/slow", [ "booking.confirmed" ])
+    call(:post, "#{org}/events/#{Seed::OPEN}/bookings", token: member, json: { seats: 1 }, headers: key)
+    perform_enqueued_jobs(only: described_class)
+    d = deliveries(hook).first
+    expect([ d.attempts, d.response_status, d.lease_until_unix_ms ]).to eq([ 1, nil, 0 ])
+
+    # A pump whose lease was taken over by another records nothing.
+    job = described_class.new
+    stale = described_class::Job.new(d, hook["url"], hook["secret"], 12_345)
+    d.update_columns(lease_until_unix_ms: 99_999)
+    job.send(:record, stale, 204)
+    expect(d.reload.attempts).to eq(1)
+  end
+
+  it "drains at most 64 KiB of a response and still records the status" do
+    owner = login(Seed::AVA)
+    member = login(Seed::EMMA)
+    stub_request(:post, "http://127.0.0.1:9101/big").to_return(status: 200, body: "x" * (512 * 1024))
+    hook = subscribe(owner, "http://127.0.0.1:9101/big", [ "booking.confirmed" ])
+    call(:post, "#{org}/events/#{Seed::OPEN}/bookings", token: member, json: { seats: 1 }, headers: key)
+    perform_enqueued_jobs(only: described_class)
+    expect(deliveries(hook).first.status).to eq("succeeded")
+  end
+
+  it "schedules one delayed wake-up per queue and due time" do
+    described_class::WAKEUPS.clear
+    due = described_class.now_ms + 60_000
+    expect { 3.times { described_class.wake_at("w", "r", due) } }.to have_enqueued_job(described_class).exactly(:once)
+  end
+
+  it "purges expired idempotency records, refresh tokens and empty revoked families" do
+    IdempotencyRecord.create!(user_id: "u", key: "k", body_hash: "h", status: 201, response_body: "{}", expires_at: Aforo::App.now - 1)
+    RefreshToken.create!(token_hash: "t", user_id: "u", family_id: "f", expires_at: Aforo::App.now - 1)
+    RevokedFamily.create!(family_id: "f")
+    PurgeJob.perform_now
+    expect([ IdempotencyRecord.count, RefreshToken.where(token_hash: "t").count, RevokedFamily.count ]).to eq([ 0, 0, 0 ])
+  end
 end

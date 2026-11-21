@@ -12,15 +12,21 @@ class EventsController < ApplicationController
     text = request.query_parameters["q"]
     raise Aforo::Problem.malformed("q", "length") if text && !(1..100).cover?(text.length)
     status = enum_param("status", STATUSES)
-    selected = Event.where(org_id: me.org_id).order(:start_at, :seq).to_a.select do |e|
-      !(e.status == Aforo::Rules::DRAFT && me.role == "member") &&
-        (from.nil? || e.start_at >= from) && (to.nil? || e.start_at < to) &&
-        (venue_id.nil? || e.venue_id == venue_id) &&
-        (text.nil? || e.title.downcase.include?(text.downcase)) &&
-        (status.nil? || Aforo::Views.wire_status(e, now) == status)
+    # Filters and paging in SQL (review C5); `finished` is derived: published and ended.
+    rows = Event.where(org_id: me.org_id)
+    rows = rows.where.not(status: Aforo::Rules::DRAFT) if me.role == "member"
+    rows = rows.where(start_at: from..) if from
+    rows = rows.where(start_at: ...to) if to
+    rows = rows.where(venue_id: venue_id) if venue_id
+    rows = rows.where("LOWER(title) LIKE ? ESCAPE '!'", "%#{ActiveRecord::Base.sanitize_sql_like(text.downcase, '!')}%") if text
+    rows = case status
+    when nil then rows
+    when Aforo::Rules::FINISHED then rows.where(status: Aforo::Rules::PUBLISHED).where(end_at: ..now)
+    when Aforo::Rules::PUBLISHED then rows.where(status: Aforo::Rules::PUBLISHED).where("end_at > ?", now)
+    else rows.where(status: status)
     end
     scope = "events:#{me.org_id}:#{me.role == 'member' ? 'member' : 'staff'}"
-    reply(200, page_list(scope, selected) { |xs| xs.map { |e| Aforo::Views.event(e, now) } })
+    reply(200, page(scope, rows.order(:start_at, :seq)) { |xs| xs.map { |e| Aforo::Views.event(e, now) } })
   end
 
   def create

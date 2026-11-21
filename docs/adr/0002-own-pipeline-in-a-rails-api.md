@@ -37,6 +37,11 @@ characters), `Rack::ETag` and `Rack::ConditionalGet` (weak ETags and 304s the co
 define). Verbs Rails does not know, such as `QUERY`, are rerouted as `TRACE` so they reach the
 template's 405 with `Allow` instead of a framework error (Schemathesis ST204).
 
+Process-wide state (review A7): the rate-limit windows, the idempotency in-flight markers and the
+argon2 slots live in the one Puma process. With Puma's cluster mode (Linux, docker phase D4)
+each worker would hold its own copy and a user's 120/min would become 120 per worker; D4 keeps one
+worker, or moves the windows into SQLite (one small write per request) before adding workers.
+
 ## Consequences
 
 - Good: 344/344 on the conformance suite; the precedence reads top to bottom in one class.

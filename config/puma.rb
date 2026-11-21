@@ -6,6 +6,9 @@ threads threads_count, threads_count
 # An explicit accept backlog: 300 simultaneous connects (the stampede) overflow the default on Windows.
 bind "tcp://#{ENV.fetch('AFORO_ADDR', '127.0.0.1')}:#{ENV.fetch('AFORO_PORT', 8080)}?backlog=2048"
 environment ENV.fetch("RAILS_ENV", "production")
+# Bodies above 1 MiB are refused by Puma before they reach the disk; the contract's 64 KiB
+# limit (a 413 problem) is the app's (review S5).
+http_content_length_limit 1_048_576
 plugin :solid_queue
 solid_queue_mode :async
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
