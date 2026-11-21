@@ -1,8 +1,23 @@
-# Omakase Ruby styling for Rails
+# Omakase Ruby styling for Rails plus rubocop-rspec (sheet section 6).
 inherit_gem: { rubocop-rails-omakase: rubocop.yml }
+plugins:
+  - rubocop-rspec
 
-# Overwrite or add rules to create your own house style
-#
-# # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
-# Layout/SpaceInsideArrayLiteralBrackets:
-#   Enabled: false
+AllCops:
+  NewCops: enable
+  Exclude:
+    - "vendor/**/*"
+    - ".aforo-spec/**/*"
+    - "db/queue_schema.rb"
+    - "bin/**/*"
+
+# Flow specs walk the API as one story per example (one reset, many checks), like the suite does:
+# splitting them would reload the seed per assertion and hide the order the contract defines.
+RSpec/MultipleExpectations:
+  Enabled: false
+RSpec/ExampleLength:
+  Enabled: false
+RSpec/DescribeClass:
+  Exclude:
+    - "spec/race_spec.rb"
+    - "spec/lib/core_spec.rb"

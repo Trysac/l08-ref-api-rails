@@ -2,7 +2,7 @@ require "simplecov"
 SimpleCov.start "rails" do
   enable_coverage :branch
   minimum_coverage line: 85
-  add_filter %w[/spec/ /config/ /db/ /vendor/]
+  skip %w[/spec/ /config/ /db/ /vendor/]
   formatter SimpleCov::Formatter::MultiFormatter.new([ SimpleCov::Formatter::HTMLFormatter, SimpleCov::Formatter::SimpleFormatter ])
 end
 

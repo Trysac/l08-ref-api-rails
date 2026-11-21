@@ -70,7 +70,7 @@ RSpec.describe "Aforo API flows", type: :request do
     expect(response.status).to eq(401)
     expect(response.body).to include("refresh-reused")
     expect(call(:post, "/api/v1/auth/refresh", json: { refreshToken: rotated }).status).to eq(401) # the family is revoked
-    expect(call(:post, "/api/v1/auth/refresh", json: { refreshToken: "unknown" }).status).to eq(401)
+    expect(call(:post, "/api/v1/auth/refresh", json: { refreshToken: "u" * 43 }).status).to eq(401)
 
     call(:post, "/api/v1/auth/login", json: { email: Seed::AVA, password: Seed::PASSWORD })
     second = body_json

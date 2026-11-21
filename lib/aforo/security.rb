@@ -28,7 +28,11 @@ module Aforo
     # The sub of a valid token checked against now (business clock); nil otherwise.
     def verify(token, now)
       return nil if token.blank? || token.count(".") != 2
-      header = JSON.parse(Base64.urlsafe_decode64(pad(token.split(".").first)))
+      segments = token.split(".", -1)
+      # Canonical base64url only: the decoder ignores the spare bits of the last character, so a
+      # token with that character changed would otherwise still verify (malleability).
+      return nil unless segments.all? { |s| s.match?(/\A[A-Za-z0-9_-]+\z/) && b64(Base64.urlsafe_decode64(pad(s))) == s }
+      header = JSON.parse(Base64.urlsafe_decode64(pad(segments.first)))
       return nil unless header.is_a?(Hash) && header["alg"] == "ES256" && header["kid"] == @kid
       return nil if FORBIDDEN_HEADERS.any? { |h| header.key?(h) }
       payload, = JWT.decode(token, @key, true, algorithm: "ES256", verify_expiration: false, verify_iat: false)
