@@ -1,6 +1,6 @@
 # L08 Aforo API in Ruby on Rails
 
-Objective: Implement the full Aforo contract 1.0.0 on Rails 8.1 with SQLite as the production database and Solid Queue, green on the shared conformance suite.
+Objective: Implement the full Aforo contract (1.0.0, then 1.1.0) on Rails 8.1 with SQLite as the production database and Solid Queue, green on the shared conformance suite.
 Branch: `main`
 Delivery: direct merge to main after local `make ci` (protocol §2.1, no pull requests)
 Runner: `python scripts/run_ci.py ci`
@@ -18,6 +18,7 @@ Sources: `00a/01-planificacion/27b-portafolio-fichas/L08-ref-api-rails.md` (piec
 - S9 Measurements: containers, data volume size, write latency under contention, Litestream restore time.
 - S10 Docs: ADRs "SQLite en producción: límites medidos", "Solid Queue en lugar de Redis/Sidekiq", "Committee: la spec valida cada prueba"; README EN/ES; `aforo.impl.yaml`.
 - S11 Protocol obligations: devlog v1, seguimiento-v2, `portfolio.yaml`, local gates, §9.
+- S12 Contract 1.1.0 (r1-aforo-spec `v1.1.0`, `docs/spec.md` RN-09, RN-12, RN-13, RN-14, §3.8): "a PATCH of an event, a venue or a member that changes no field is a no-op. After the same checks as today (auth, validation, If-Match, editability), it answers 200 with the current representation, keeps `version` and the ETag, writes NO audit entry and emits NO webhook." and "the iCal feed writes `DTSTART:YYYYMMDDTHHMMSSZ` and `DTEND:YYYYMMDDTHHMMSSZ` in UTC. No `TZID` anywhere and no `VTIMEZONE` component."
 
 ## Tasks
 | ID | Task | Specs | Route | Status | Commit |
@@ -32,9 +33,12 @@ Sources: `00a/01-planificacion/27b-portafolio-fichas/L08-ref-api-rails.md` (piec
 | T8 | README EN/ES, ADRs, manifests, reviews, release | S10, S11 | inline | done (reviews resolved, full 344/344 on b1f5299, tag v1.0.0) | 666e302, b1f5299 |
 | T9 | Review ADRs tagged revisable-por-miguel (0001-0005) | S10 | user | needs-miguel (accept or change each ADR) | |
 | T10 | Make the repository public when decided | S1 | user | needs-miguel (kept private by Miguel's instruction) | |
+| T11 | Follow contract 1.1.0: no-op PATCH (#7), iCal in UTC (#15); confirm #16-#18 with the suite; fix the stale read the Linux race exposed | S12, S3 | inline | done (RED then GREEN in the own suite, full 350/350 on 1638695, tag v1.0.1) | 15d12ff, 1638695 |
 
 ## Log
 - L1 (2026-11-21) Request (Miguel, AskUserQuestion), verbatim: "Yes, L51 → L04 → L02 → L08".
 - L2 (2026-11-21) Toolchain approval (Miguel), verbatim: "Instala todo lo que necesites." (Ruby 4.0 with the MSYS2 DevKit, Litestream, per user).
 - L3 (2026-11-21) Git identity decided by Miguel (AskUserQuestion), verbatim: "Keep the noreply" (repo-local `Miguel <id+Trysac@users.noreply.github.com>`).
 - L4 (2026-11-21) Portfolio manager relayed Miguel's instruction to finish L08 to §9 and stop; nothing else is started after it.
+- L5 (2026-11-21) Spec 1.1.0 brief from the portfolio manager: #7 and #15 change in L08, #16-#18 expected compliant (calendar tokens belong to the organization: no per-user owner check). Ruby is not installed on this machine any more, so the gate and the API ran in a Docker dev container (`ruby:4.0.10-slim`, gems in a named volume), authorized by the brief; the suite ran on the host. RED observed (no-op PATCH spec, iCal unit and request specs), then GREEN.
+- L6 (2026-11-21) The Linux container exposed a pre-existing stale read: the own race spec failed 3 of 3 on main (41 confirmed on 20 seats) and the suite failed RACE-01, -02, -05 (121 confirmed on 50 seats). Cause: the request's query cache answered the in-transaction event read from the row `visible_event!` loaded before BEGIN, and Rails' lazy BEGIN IMMEDIATE came only at the first write. Fix 1638695: `tx` runs uncached; race spec 3 of 3 green, suite race 5/5. Full profile 350/350 (acceptance 59, security 135, webhooks 6, race 5, contract 47, newman 98) on 1638695.

@@ -39,6 +39,11 @@ stay as the safety net; a unique violation is mapped to `409 booking-exists`. `s
 never used: it is not in the contract's problem catalog. A busy timeout would surface as a 500,
 and the app counts each one (`aforo_sqlite_busy_total`), so "no busy errors" is a counted zero.
 
+Every write transaction runs inside `ActiveRecord::Base.uncached` (1.0.1). Without it the request's
+query cache answered the in-transaction event read from the row loaded before `BEGIN`, and Rails'
+lazy `BEGIN IMMEDIATE` came only at the first write: a stale seat count and lost updates. The
+Windows runs never showed it; the Linux container did (the race spec failed 3 of 3 on 1.0.0).
+
 ## Consequences
 
 Measured with `scripts/measure_race.py` (Puma 5 threads, one process, Windows 11, Ruby 4.0.10

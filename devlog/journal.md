@@ -33,3 +33,15 @@
   → L08 is closed, and nothing else is started (Miguel's instruction via the portfolio manager).
 - Left for Miguel: an empty folder C:\replica created by a failed Litestream URL attempt; the
   safety check did not let the agent remove it.
+- 17:30 Contract 1.1.0 (branch `feat/spec-1.1`, session in the portfolio manager's conversation). Ruby is
+  no longer on this machine, so the gate and the API ran in a Docker dev container (`ruby:4.0.10-slim`,
+  gems in a named volume) and the suite ran on the host. #7: a PATCH of an event, venue or member that
+  changes nothing returns early with the current representation (no version bump, audit or webhook).
+  #15: the iCal feed is UTC only, the VTIMEZONE tables and `FeedEvent#timezone` are gone. #16-#18 needed
+  no change; request specs pin #16 and #18. The container exposed a stale read in every write
+  transaction (E013), fixed in 1638695. Full profile 350/350 (acceptance 59, security 135, webhooks 6, race 5, contract 47, newman 98) on 1638695.
+- The ci.jsonl lines of this session come from `run_ci.py ci` inside the container: the first stopped at
+  the race spec (E013, before the fix); the second passed every step up to `conformance-fast`, which
+  cannot run there (no uv or Hurl in the container), so the full profile ran from the host instead.
+- Learned: SQLite's BEGIN IMMEDIATE only protects reads that reach the database; Rails' query cache and
+  lazy BEGIN let an in-transaction read return a row from before the lock.
