@@ -45,7 +45,7 @@ class ExtrasController < ApplicationController
     venues = Venue.where(uid: events.map(&:venue_id)).index_by(&:uid)
     feed = events.map do |e|
       v = venues.fetch(e.venue_id)
-      Aforo::Calendar::FeedEvent.new(e.uid, e.title, e.description, e.start_at, e.end_at, v.timezone, v.name, e.updated_at)
+      Aforo::Calendar::FeedEvent.new(e.uid, e.title, e.description, e.start_at, e.end_at, v.name, e.updated_at)
     end
     reply_raw(200, Aforo::Calendar.render(org.name, feed, now), "text/calendar; charset=utf-8", "Cache-Control" => "no-store")
   end

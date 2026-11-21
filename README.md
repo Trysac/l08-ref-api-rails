@@ -9,7 +9,7 @@
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 A booking API for events with limited seats (talks, workshops, rooms) that never sells a seat it
-does not have. It implements the shared [Aforo contract 1.0.0](https://github.com/Trysac/r1-aforo-spec)
+does not have. It implements the shared [Aforo contract 1.1.0](https://github.com/Trysac/r1-aforo-spec)
 (OpenAPI 3.1, 41 operations) on Rails 8.1 and is graded by the family's black-box conformance
 suite. This is the R1 twin of **one person, zero infrastructure**: SQLite is the production
 database, Solid Queue runs the webhooks inside Puma, and the whole service is one process and two

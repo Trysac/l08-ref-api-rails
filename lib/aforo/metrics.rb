@@ -1,5 +1,5 @@
 module Aforo
-  VERSION = ENV.fetch("AFORO_VERSION", "1.0.0")
+  VERSION = ENV.fetch("AFORO_VERSION", "1.0.1")
 
   # Custom meters on Yabeda (yabeda-rails adds the request metrics); /metrics renders the
   # Prometheus text format from the same registry.

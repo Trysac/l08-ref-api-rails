@@ -180,6 +180,56 @@ RSpec.describe "Aforo API flows", type: :request do
     expect(call(:patch, "#{org}/events/#{id}", token: owner, json: { title: "Late" }, headers: if_match(response.headers["ETag"])).status).to eq(409)
   end
 
+  # Spec 1.1 (#18, RN-05, RN-14): a replay keeps the recorded Content-Language.
+  it "replays a recorded rejection in its recorded language" do
+    member = login(Seed::EMMA)
+    k = key
+    call(:post, "#{org}/events/#{Seed::FINISHED}/bookings", token: member, json: { seats: 1 },
+                                                            headers: k.merge("Accept-Language" => "en;q=0.2, es-PE;q=0.9"))
+    expect(response.status).to eq(409)
+    expect(response.headers["Content-Language"]).to eq("es")
+    first = response.body
+    call(:post, "#{org}/events/#{Seed::FINISHED}/bookings", token: member, json: { seats: 1 }, headers: k.merge("Accept-Language" => "en"))
+    expect(response.headers["Idempotency-Replayed"]).to eq("true")
+    expect(response.headers["Content-Language"]).to eq("es")
+    expect(response.body).to eq(first)
+  end
+
+  # Spec 1.1 (#7, RN-09, RN-12): a PATCH that changes no field keeps version and ETag, no audit, no webhook.
+  it "treats a PATCH that changes nothing as a no-op for events, venues and members" do
+    owner = login(Seed::AVA)
+    noop = lambda do |path, json|
+      call(:get, path, token: owner)
+      tag = response.headers["ETag"]
+      version = body_json["version"]
+      audits = AuditEntry.count
+      deliveries = WebhookDelivery.count
+      call(:patch, path, token: owner, json: json.call(body_json), headers: if_match(tag))
+      expect(response.status).to eq(200)
+      expect(response.headers["ETag"]).to eq(tag)
+      expect(body_json["version"]).to eq(version) if version
+      expect(AuditEntry.count).to eq(audits)
+      expect(WebhookDelivery.count).to eq(deliveries)
+      tag
+    end
+
+    tag = noop.call("#{org}/events/#{Seed::OPEN}", ->(e) { { title: e["title"], capacity: e["capacity"], start: e["start"] } })
+    audits = AuditEntry.count
+    call(:patch, "#{org}/events/#{Seed::OPEN}", token: owner, json: { title: "Changed" }, headers: if_match(tag))
+    expect(response.status).to eq(200)
+    expect(response.headers["ETag"]).not_to eq(tag)
+    expect(AuditEntry.count).to eq(audits + 1)
+
+    tag = noop.call("#{org}/venues/#{Seed::NW_HALL}", ->(v) { { name: v["name"], timezone: v["timezone"] } })
+    call(:patch, "#{org}/venues/#{Seed::NW_HALL}", token: owner, json: { name: "Renamed" }, headers: if_match(tag))
+    expect(response.headers["ETag"]).not_to eq(tag)
+
+    noah = User.find_by!(email_lower: Seed::NOAH).uid
+    tag = noop.call("#{org}/members/#{noah}", ->(m) { { role: m["role"] } })
+    call(:patch, "#{org}/members/#{noah}", token: owner, json: { role: "member" }, headers: if_match(tag))
+    expect(response.headers["ETag"]).not_to eq(tag)
+  end
+
   it "books with idempotency, the waitlist, promotion, check-in and exports" do
     owner = login(Seed::AVA)
     staff = login(Seed::NOAH)
@@ -252,9 +302,14 @@ RSpec.describe "Aforo API flows", type: :request do
     created = body_json
     call(:get, created["url"])
     expect(response.status).to eq(200)
-    expect(response.body).to include("BEGIN:VCALENDAR", "BEGIN:VTIMEZONE")
+    expect(response.body).to include("BEGIN:VCALENDAR", "BEGIN:VEVENT")
+    expect(response.body).to match(/\r\nDTSTART:\d{8}T\d{6}Z\r\n/).and match(/\r\nDTEND:\d{8}T\d{6}Z\r\n/) # spec 1.1 (#15)
+    expect(response.body).not_to include("TZID", "VTIMEZONE")
     expect(call(:delete, "#{org}/calendar-tokens/#{created['id']}", token: owner).status).to eq(204)
-    expect(call(:delete, "#{org}/calendar-tokens/#{created['id']}", token: owner).status).to eq(204) # oracle issue #16
+    audits = AuditEntry.where(action: "calendar_token.revoke").count
+    expect(call(:delete, "#{org}/calendar-tokens/#{created['id']}", token: owner).status).to eq(204) # spec 1.1 (#16)
+    expect(AuditEntry.where(action: "calendar_token.revoke").count).to eq(audits)
+    expect(call(:delete, "#{org}/calendar-tokens/#{SecureRandom.uuid}", token: owner).status).to eq(404)
     expect(call(:get, created["url"]).status).to eq(404)
     expect(call(:get, "#{org}/calendar.ics?token=#{'a' * 32}").status).to eq(404)
   end

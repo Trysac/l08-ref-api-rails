@@ -62,20 +62,19 @@ RSpec.describe "Aforo core" do
       expect(Aforo::Csv.escape_cell("-1")).to eq("'-1")
     end
 
-    it "renders an iCalendar feed with zones, escapes and folding" do
+    it "renders an iCalendar feed in UTC with escapes and folding" do
       events = [
-        Aforo::Calendar::FeedEvent.new("e1", "Toronto; talk", "line1\nline2", now + 86_400, now + 93_600, "America/Toronto", "Hall", now),
-        Aforo::Calendar::FeedEvent.new("e2", "Madrid", nil, now + 172_800, now + 180_000, "Europe/Madrid", "Sala", now),
-        Aforo::Calendar::FeedEvent.new("e3", "Lima", nil, now + 259_200, now + 266_400, "America/Lima", "Sede", now)
+        Aforo::Calendar::FeedEvent.new("e1", "Toronto; talk", "line1\nline2", now + 86_400, now + 93_600, "Hall", now),
+        Aforo::Calendar::FeedEvent.new("e2", "Madrid", nil, now + 172_800, now + 180_000, "Sala", now)
       ]
       ics = Aforo::Calendar.render("Org, Inc", events, now)
-      expect(ics).to include("X-WR-CALNAME:Org\\, Inc\r\n", "DTSTART;TZID=America/Toronto:20270302T070000",
-                             "DTSTART;TZID=Europe/Madrid:20270303T130000", "TZOFFSETFROM:-0500\r\nTZOFFSETTO:-0500",
-                             "SUMMARY:Toronto\\; talk", "DESCRIPTION:line1\\nline2")
+      # Spec 1.1 (#15, RN-13): DTSTART/DTEND in UTC, no TZID and no VTIMEZONE.
+      expect(ics).to include("X-WR-CALNAME:Org\\, Inc\r\n", "\r\nDTSTART:20270302T120000Z\r\n", "\r\nDTEND:20270302T140000Z\r\n",
+                             "\r\nDTSTART:20270303T120000Z\r\n", "SUMMARY:Toronto\\; talk", "DESCRIPTION:line1\\nline2")
+      expect(ics).not_to include("TZID", "VTIMEZONE")
       folded = Aforo::Calendar.fold("SUMMARY:#{'é' * 40}")
       expect(folded.length).to be > 1
       expect(folded.all? { |l| l.bytesize <= 75 }).to be(true)
-      expect(Aforo::Calendar.format_offset(-18_000)).to eq("-0500")
     end
   end
 

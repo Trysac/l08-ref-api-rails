@@ -119,24 +119,9 @@ module Aforo
     end
   end
 
-  # RFC 5545 feed of an organization's published events (RN-13).
+  # RFC 5545 feed of an organization's published events (RN-13); DTSTART/DTEND in UTC (spec 1.1, #15).
   module Calendar
-    FeedEvent = Data.define(:id, :title, :description, :start_at, :end_at, :timezone, :venue_name, :updated_at)
-
-    BODIES = {
-      "America/Toronto" => [
-        "BEGIN:DAYLIGHT", "TZOFFSETFROM:-0500", "TZOFFSETTO:-0400", "TZNAME:EDT",
-        "DTSTART:19700308T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "END:DAYLIGHT",
-        "BEGIN:STANDARD", "TZOFFSETFROM:-0400", "TZOFFSETTO:-0500", "TZNAME:EST",
-        "DTSTART:19701101T020000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU", "END:STANDARD"
-      ],
-      "Europe/Madrid" => [
-        "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "TZNAME:CEST",
-        "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
-        "BEGIN:STANDARD", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "TZNAME:CET",
-        "DTSTART:19701025T030000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD"
-      ]
-    }.freeze
+    FeedEvent = Data.define(:id, :title, :description, :start_at, :end_at, :venue_name, :updated_at)
 
     module_function
 
@@ -162,35 +147,14 @@ module Aforo
       out << current
     end
 
-    def format_offset(seconds)
-      sign = seconds.negative? ? "-" : "+"
-      abs = seconds.abs
-      format("%s%02d%02d", sign, abs / 3600, (abs % 3600) / 60)
-    end
-
-    def zone(id) = TZInfo::Timezone.get(id)
-    def local(zone_id, utc) = zone(zone_id).utc_to_local(utc.utc).strftime("%Y%m%dT%H%M%S")
     def utc(t) = t.utc.strftime("%Y%m%dT%H%M%SZ")
 
     def render(org_name, events, now)
       lines = [ "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Aforo//L08 Rails 1.0//EN", "CALSCALE:GREGORIAN",
                 "X-WR-CALNAME:#{escape_text(org_name)}" ]
-      samples = {}
-      events.each { |e| samples[e.timezone] ||= e.start_at }
-      samples.sort.each do |zone_id, sample|
-        lines << "BEGIN:VTIMEZONE" << "TZID:#{zone_id}"
-        if (body = BODIES[zone_id])
-          lines.concat(body)
-        else
-          offset = format_offset(zone(zone_id).period_for_utc(sample.utc).utc_total_offset)
-          lines.concat([ "BEGIN:STANDARD", "TZOFFSETFROM:#{offset}", "TZOFFSETTO:#{offset}", "DTSTART:19700101T000000", "END:STANDARD" ])
-        end
-        lines << "END:VTIMEZONE"
-      end
       events.each do |e|
         lines.concat([ "BEGIN:VEVENT", "UID:#{e.id}@aforo", "DTSTAMP:#{utc(now)}",
-                       "DTSTART;TZID=#{e.timezone}:#{local(e.timezone, e.start_at)}",
-                       "DTEND;TZID=#{e.timezone}:#{local(e.timezone, e.end_at)}",
+                       "DTSTART:#{utc(e.start_at)}", "DTEND:#{utc(e.end_at)}",
                        "SUMMARY:#{escape_text(e.title)}", "LOCATION:#{escape_text(e.venue_name)}",
                        "LAST-MODIFIED:#{utc(e.updated_at)}" ])
         lines << "DESCRIPTION:#{escape_text(e.description)}" if e.description.present?

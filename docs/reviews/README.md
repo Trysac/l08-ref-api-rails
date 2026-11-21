@@ -13,7 +13,7 @@ fixes the full conformance profile was run again on a clean tree; the evidence c
 |---|---|---|---|
 | C1 | high | Webhook attempts had no total deadline or body cap, and `record` did not check lease ownership (a slow receiver could cause duplicates and double counts) | **Fixed.** 8 s hard deadline inside the 30 s lease, 64 KiB response drain, the lease value is a token that `record` must still match. Tests: slow receiver, stale pump, 512 KiB body. |
 | C2 | medium | A failed enqueue after the commit turned a committed write into a 500 | **Fixed.** Logged and left to the 30 s sweep. |
-| C3 | medium | Zones other than Toronto and Madrid got one fixed offset in VTIMEZONE (DST lost) | **Justified for 1.0** (same rendering as the L02 twin and the oracle's seed zones; Lima has no DST). Full TZInfo transitions are a 1.1 item. |
+| C3 | medium | Zones other than Toronto and Madrid got one fixed offset in VTIMEZONE (DST lost) | **Justified for 1.0** (same rendering as the L02 twin and the oracle's seed zones; Lima has no DST). Full TZInfo transitions are a 1.1 item. **Superseded by contract 1.1.0 (#15):** the feed now writes DTSTART/DTEND in UTC with no VTIMEZONE. |
 | C4 | medium | Pump jobs were never deduplicated (delayed copies piled up) | **Fixed.** At most one delayed wake-up per queue and due time in the process; duplicates that do run exit at once. Test: three wake-ups, one job. |
 | C5 | medium | Event lists loaded every event of the org | **Fixed.** Filters (status, finished, venue, dates, text) and paging in SQL. Tests: `finished`, `q`, venue + status. |
 | C6 | low | `drain!` is never called | **Justified.** Puma's graceful shutdown already stops accepting before it drains; the readiness branch stays for the image's orchestrator (D2). |

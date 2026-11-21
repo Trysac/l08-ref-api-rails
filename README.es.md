@@ -9,7 +9,7 @@
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 Una API de reservas para eventos con aforo limitado (charlas, talleres, salas) que nunca vende un
-asiento que no tiene. Implementa el [contrato Aforo 1.0.0](https://github.com/Trysac/r1-aforo-spec)
+asiento que no tiene. Implementa el [contrato Aforo 1.1.0](https://github.com/Trysac/r1-aforo-spec)
 (OpenAPI 3.1, 41 operaciones) sobre Rails 8.1 y la califica la suite de conformidad de caja negra
 de la familia. Es el gemelo de R1 de **una persona, cero infraestructura**: SQLite es la base de
 datos de producción, Solid Queue envía los webhooks dentro de Puma y todo el servicio es un proceso

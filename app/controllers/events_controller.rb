@@ -79,7 +79,8 @@ class EventsController < ApplicationController
       e.capacity = capacity
       e.waitlist_enabled = data["waitlistEnabled"] if data.key?("waitlistEnabled")
       e.cancellation_window_minutes = Integer(data["cancellationWindowMinutes"]) if data.key?("cancellationWindowMinutes")
-      e.version += 1 # a no-op PATCH still bumps the version (oracle issue #7)
+      return event_reply(200, e) unless e.changed? # spec 1.1 (#7, RN-09): a no-op keeps version, ETag, audit and webhooks
+      e.version += 1
       e.updated_at = now
       e.save!
       after = Aforo::Views.event(e, now)

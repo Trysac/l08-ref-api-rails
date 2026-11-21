@@ -66,6 +66,7 @@ class TenancyController < ApplicationController
       if_match!(member_tag(m))
       role = data["role"]
       raise Aforo::Problem.new("last-owner") if m.role == "owner" && role != "owner" && owners(me.org_id) <= 1
+      return member_reply(200, m, u) if m.role == role # spec 1.1 (#7, RN-12): a no-op PATCH
       before = Aforo::Views.member(m, u)
       m.update_columns(role: role, version: m.version + 1)
       audit(me.org_id, "membership.update", "membership", m.user_id, Aforo::JsonPatch.diff(before, Aforo::Views.member(m, u)))
@@ -129,11 +130,10 @@ class TenancyController < ApplicationController
       raise Aforo::Problem.invalid("/timezone", "timezone") if data.key?("timezone") && !self.class.valid_timezone?(data["timezone"])
       if_match!(Aforo::Views.etag(v.uid, v.version))
       before = Aforo::Views.venue(v)
-      changes = { version: v.version + 1, updated_at: now }
-      changes[:name] = data["name"] if data.key?("name")
-      changes[:address] = data["address"] if data.key?("address")
-      changes[:timezone] = data["timezone"] if data.key?("timezone")
-      v.update_columns(changes)
+      changes = data.slice("name", "address", "timezone").transform_keys(&:to_sym)
+      # spec 1.1 (#7, RN-09): a PATCH that changes no field keeps version, ETag and the audit log
+      return venue_reply(200, v) if changes.all? { |field, value| v[field] == value }
+      v.update_columns(changes.merge(version: v.version + 1, updated_at: now))
       audit(me.org_id, "venue.update", "venue", v.uid, Aforo::JsonPatch.diff(before, Aforo::Views.venue(v)))
       venue_reply(200, v)
     end
