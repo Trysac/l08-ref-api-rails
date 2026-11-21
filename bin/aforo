@@ -1,0 +1,35 @@
+#!/usr/bin/env ruby
+# The Aforo API process (spec §3.9).
+#   bin/aforo            prepare the databases (fresh in test mode), load the seed in test mode, run Puma
+#   bin/aforo keygen     print a new P-256 private key (PEM) for AFORO_JWT_PRIVATE_KEY_FILE
+#   bin/aforo policies   print the endpoint policy report; exit status = number of gaps (u709)
+ENV["RAILS_ENV"] ||= "production"
+Dir.chdir(File.expand_path("..", __dir__))
+
+if ARGV.first == "keygen"
+  require "openssl"
+  print OpenSSL::PKey::EC.generate("prime256v1").private_to_pem
+  exit 0
+end
+
+require_relative "../config/environment"
+
+if ARGV.first == "policies"
+  report, gaps = Aforo::Policies.report
+  print report
+  exit gaps
+end
+
+settings = Aforo::Settings.new # validates the hardening rules before anything is created
+if settings.test_mode?
+  [ settings.db_path, settings.queue_db_path ].each do |path|
+    [ "", "-wal", "-shm" ].each { |s| File.delete(path + s) if File.exist?(path + s) }
+  end
+end
+ActiveRecord::Tasks::DatabaseTasks.prepare_all
+Aforo::App.boot!(settings)
+Aforo::App.reset! if settings.test_mode?
+Rails.logger.warn("aforo listening on #{settings.addr}:#{settings.port} test_mode=#{settings.test_mode?} db=#{settings.db_path}")
+
+require "puma/cli"
+Puma::CLI.new([ "-C", File.expand_path("../config/puma.rb", __dir__) ]).run

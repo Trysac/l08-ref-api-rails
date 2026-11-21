@@ -1,0 +1,41 @@
+# SQLite is the production database (sheet section 1, ADR 0001): a primary file and a queue file
+# for Solid Queue, side by side. AFORO_DB_URL names the primary (a path or sqlite://path); the
+# queue file is <primary>-queue.sqlite3. Rails 8.1 opens every transaction with BEGIN IMMEDIATE
+# and sets journal_mode=WAL, synchronous=NORMAL and foreign_keys=ON; `timeout` is busy_timeout.
+<%
+  primary = ENV.fetch("AFORO_DB_URL", "").delete_prefix("sqlite://")
+  primary = File.join(Dir.tmpdir, "aforo-l08-#{ENV.fetch('AFORO_PORT', '8080')}.sqlite3") if primary.empty?
+  queue = primary.sub(/(\.sqlite3)?\z/, "-queue.sqlite3")
+  pool = Integer(ENV.fetch("RAILS_MAX_THREADS", 5)) + 8 # Puma threads + Solid Queue threads
+%>
+default: &default
+  adapter: sqlite3
+  max_connections: <%= pool %>
+  timeout: 5000
+
+development:
+  primary:
+    <<: *default
+    database: storage/development.sqlite3
+  queue:
+    <<: *default
+    database: storage/development-queue.sqlite3
+    migrations_paths: db/queue_migrate
+
+test:
+  primary:
+    <<: *default
+    database: storage/test.sqlite3
+  queue:
+    <<: *default
+    database: storage/test-queue.sqlite3
+    migrations_paths: db/queue_migrate
+
+production:
+  primary:
+    <<: *default
+    database: <%= primary %>
+  queue:
+    <<: *default
+    database: <%= queue %>
+    migrations_paths: db/queue_migrate
