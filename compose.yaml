@@ -1,0 +1,17 @@
+# Docker phase (odd/tasks/docker-phase.md D1, D2): not run yet; Docker waits for Miguel's go-ahead.
+# One service and one volume: the zero-infrastructure claim of this twin (sheet section 1).
+name: aforo-l08
+services:
+  api:
+    build: .
+    environment:
+      AFORO_WEBHOOK_SECRET_KEY_FILE: /run/secrets/webhook_key
+      AFORO_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_key
+    secrets: [webhook_key, jwt_key]
+    volumes: ["aforo-data:/rails/storage"]
+    ports: ["127.0.0.1:20880:80"]
+volumes:
+  aforo-data: {}
+secrets:
+  webhook_key: { file: deploy/secrets/webhook_key }
+  jwt_key: { file: deploy/secrets/jwt.pem }

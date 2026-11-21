@@ -1,0 +1,30 @@
+# Aforo implementation manifest (schema r1-impl.v1, r1-aforo-spec contract/schemas/r1-impl.v1.json).
+schema: r1-impl.v1
+id: L08
+repo: l08-ref-api-rails
+kind: api
+conformsTo: 1.x
+stack:
+  language: { name: ruby, version: "4.0.10" }
+  framework: { name: rails, version: "8.1.4.1" }
+  libraries:
+    - { name: puma, version: "8.1.2" }
+    - { name: solid_queue, version: "1.7.2" }
+    - { name: sqlite3-gem, version: "2.10.2" }
+    - { name: jwt, version: "3.3.0" }
+    - { name: argon2, version: "2.3.3" }
+    - { name: yabeda-rails, version: "0.11.0" }
+    - { name: rspec-rails, version: "8.1.0" }
+    - { name: committee-rails, version: "0.10.1" }
+database: { name: sqlite, version: "3.54.1" } # the production database of this twin (ADR 0001)
+concurrencyStrategy:
+  name: single-writer-queue
+  adr: docs/adr/0001-sqlite-in-production-measured-limits.md
+  notes: "every mutation is one BEGIN IMMEDIATE transaction (Rails 8.1's default for SQLite): the write lock is held from the first statement, so read-decide-write cannot lose an update; busy_timeout 5000 ms, 0 busy errors in the 300-client stampede"
+commands:
+  up: make up # one process: Puma with Solid Queue inside, two SQLite files
+  seed: make seed
+  test: make test
+  conformance: make e2e
+  bench: make bench # the stampede and its spread baseline (scripts/measure_race.py)
+port: 8080 # the default AFORO_PORT; make up and the suite use 20880 (block 20800-20899)

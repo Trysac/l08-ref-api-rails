@@ -18,3 +18,10 @@
   (Rails raises UnknownHttpMethod before routing, ST204 x35).
 - Verified in the gems: Rails 8.1's SQLite adapter always opens transactions with BEGIN IMMEDIATE
   (`default_transaction_mode: :immediate`), the sheet's "to verify".
+- 09:40 Tests and gates: 35 RSpec examples (request flows, outbox jobs, core, a committee walk that
+  is also proven to reject a broken body, a 50-thread race against a real Puma), SimpleCov 96.7 %,
+  RuboCop with rubocop-rspec, Brakeman, bundler-audit, Zeitwerk, the policy report; `run_ci.py ci`
+  green in ~3.5 min. A test found that the jwt gem accepts non-canonical base64url.
+- 09:55 Measurements: stampede exact with 0 busy errors (p99 ≈ 3.4 s), spread baseline slower
+  (p99 ≈ 4.8 s: every request is a full booking write). Refused connects from the Windows backlog
+  are reported apart. Litestream 0.5.18: 1.06 MB replica, 66 ms restore, verified.

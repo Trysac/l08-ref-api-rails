@@ -1,0 +1,5 @@
+schema: mirador.v1
+code: "L08"
+name: Aforo API Ruby on Rails
+phase: F5
+phase_goal: "Reviews and release 1.0.0; publication and Docker phase wait on Miguel"

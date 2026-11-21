@@ -1,0 +1,19 @@
+# Docker phase
+
+Objective: Run every check that needs containers once Miguel authorizes Docker for this repo.
+Branch: `main`
+Delivery: direct merge to main after local `make ci`
+Runner: `docker compose up -d --wait && make conformance`
+
+## Specs
+- S1 Protocol §3.0.5: every task that needs Docker is listed here as `needs-miguel` with the RAM estimate.
+- S2 Sheet L08 §9, §10, §11: Rails 8 generated Dockerfile with Thruster, one container and one volume, YJIT, compose and devcontainer, the `vhs` recording of `docker compose up`.
+
+## Tasks
+| ID | Task | Specs | Route | Status | Commit |
+|---|---|---|---|---|---|
+| D1 | Image (`Dockerfile`, Thruster + `bin/aforo`, non-root, one volume), size, Trivy scan (0 High/Critical) | S1, S2 | inline | needs-miguel (authorize Docker; estimated RAM: 1 GB) | |
+| D2 | `compose.yaml` with one service; full conformance against it. Test mode refuses non-loopback addresses by design, so the container needs an explicit opt-in for an isolated network (for example `AFORO_TEST_BIND_ANY=true`, honoured only together with test mode) | S1, S2 | inline | needs-miguel (authorize Docker; estimated RAM: 1.5 GB) | |
+| D3 | OWASP ZAP API scan against the compose stack (0 High) | S1 | inline | needs-miguel (authorize Docker; estimated RAM: 2 GB) | |
+| D4 | Linux bench with YJIT: the stampede and the spread baseline (no Windows backlog cap), Puma 2 workers × 5 threads (cluster mode needs fork), write latency under contention | S1, S2 | inline | needs-miguel (authorize Docker; estimated RAM: 1.5 GB) | |
+| D5 | Litestream in the image against a volume, restore time on Linux; devcontainer; `vhs` recording of a one-service `docker compose up` | S1, S2 | inline | needs-miguel (authorize Docker; estimated RAM: 1 GB) | |

@@ -3,7 +3,8 @@
 # in async mode (threads), so the whole service is one process and two SQLite files.
 threads_count = Integer(ENV.fetch("RAILS_MAX_THREADS", 5))
 threads threads_count, threads_count
-bind "tcp://#{ENV.fetch('AFORO_ADDR', '127.0.0.1')}:#{ENV.fetch('AFORO_PORT', 8080)}"
+# An explicit accept backlog: 300 simultaneous connects (the stampede) overflow the default on Windows.
+bind "tcp://#{ENV.fetch('AFORO_ADDR', '127.0.0.1')}:#{ENV.fetch('AFORO_PORT', 8080)}?backlog=2048"
 environment ENV.fetch("RAILS_ENV", "production")
 plugin :solid_queue
 solid_queue_mode :async

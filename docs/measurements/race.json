@@ -1,0 +1,82 @@
+{
+  "clients": 300,
+  "capacity": 50,
+  "events": 1,
+  "rounds": [
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 1644.1,
+      "p95ms": 2479.7,
+      "p99ms": 2533.8,
+      "maxms": 2593.4,
+      "busyErrors": 0
+    },
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 1728.8,
+      "p95ms": 2706.5,
+      "p99ms": 2779.9,
+      "maxms": 2799.0,
+      "busyErrors": 0
+    },
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 2263.1,
+      "p95ms": 3378.2,
+      "p99ms": 3459.3,
+      "maxms": 3484.2,
+      "busyErrors": 0
+    },
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 2315.5,
+      "p95ms": 3272.1,
+      "p99ms": 3356.6,
+      "maxms": 3364.3,
+      "busyErrors": 0
+    },
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 2669.3,
+      "p95ms": 3614.4,
+      "p99ms": 3729.9,
+      "maxms": 3737.8,
+      "busyErrors": 0
+    }
+  ],
+  "allInvariantsHold": true,
+  "p99msMedian": 3356.6,
+  "busyErrorsTotal": 0,
+  "refusedConnectsTotal": 0,
+  "store": "SQLite (the production database of this twin), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads, one process"
+}
