@@ -6,7 +6,7 @@ Delivery: direct merge to main after local `make ci` (protocol §2.1, no pull re
 Runner: `python scripts/run_ci.py ci`
 
 ## Specs
-Sources: `00a/01-planificacion/27b-portafolio-fichas/L08-ref-api-rails.md` (piece), `R1-comun.md` (family), contract `r1-aforo-spec` tag `v1.0.0` (`contract/openapi.yaml`, `docs/spec.md`), reference oracle `src/aforo_oracle`. Quoted verbatim where marked.
+Sources: `private requirements sheet L08-ref-api-rails.md` (piece), `R1-comun.md` (family), contract `r1-aforo-spec` tag `v1.0.0` (`contract/openapi.yaml`, `docs/spec.md`), reference oracle `src/aforo_oracle`. Quoted verbatim where marked.
 - S1 Repo per protocol §2 and wave 2 §2.3: `l08-ref-api-rails`, MIT, private until §9 (kept private by Miguel's instruction); ports `20800–20899`.
 - S2 Stack (verbatim): "Ruby 3.4 (o 4.0 si es estable, por verificar) · Rails 8.1 modo API · SQLite 3 (WAL) · Solid Queue · Solid Cache · Puma · RSpec" (ADR 0005).
 - S3 Concurrency (verbatim): "SQLite serializa escrituras; Rails 8 abre transacciones `BEGIN IMMEDIATE` (por verificar que sea el valor por defecto en 8.1) y `busy_timeout` de 5 s" (ADR 0001).

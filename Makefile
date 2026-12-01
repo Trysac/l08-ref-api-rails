@@ -10,8 +10,7 @@ TARGET ?= http://127.0.0.1:20880
 .PHONY: help setup spec spec-sync up run seed test ci e2e conformance eval load bench backup policies report
 
 help: ## List targets
-	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s
-", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
 
 setup: spec ## Install gems into vendor/bundle, pin the spec, enable the pre-push hook
 	bundle config set --local path vendor/bundle
