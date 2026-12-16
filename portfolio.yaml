@@ -2,7 +2,7 @@
 schemaVersion: 1
 id: l08-ref-api-rails
 title: Aforo API · Ruby on Rails
-tagline: A Rails 8 booking API on SQLite that survives a 300-user stampede with zero infrastructure
+tagline: Rails 8 booking API on SQLite that survives a 300-user stampede
 type: application
 domains: [api-design, concurrency, reference-architecture]
 status: prototype
@@ -18,13 +18,13 @@ links:
 problem: 'Small teams default to PostgreSQL and Redis; the question is when SQLite alone is enough, under real concurrency.'
 outcomes:
   - 'Full Aforo conformance profile 344/344 (acceptance, security, webhooks, race, Schemathesis, Newman): evidence/.'
-  - '300 simultaneous clients on one 50-seat event: exact counts in every round, 0 5xx (busy timeouts counted), p99 about 2.9 s, with every booking one BEGIN IMMEDIATE transaction (Rails 8.1 default, verified).'
+  - '300 simultaneous clients on one 50-seat event: exact counts in every round, 0 5xx, p99 about 2.9 s, one BEGIN IMMEDIATE transaction per booking.'
   - 'One process, two SQLite files: Solid Queue delivers webhooks inside Puma; Litestream restores the data in 70 ms, verified by a hash of every row.'
 evidence:
-  - { kind: conformance, source: evidence/2026-11-21/conformance-L08.json, date: '2026-11-21' }
-  - { kind: benchmark, source: docs/measurements/race.json, date: '2026-11-21' }
+  - { kind: eval, source: evidence/2026-11-21/conformance-L08.json, date: '2026-11-21' }
+  - { kind: load, source: docs/measurements/race.json, date: '2026-11-21' }
 highlights: [sqlite-in-production, solid-queue, immediate-transactions, conformance-suite]
-visibility: public # the target once Miguel publishes it; the repository is private until then
+visibility: public
 draft: true
 commercial:
   name: Aforo API Rails
@@ -38,9 +38,15 @@ commercial:
   hook: 'No Postgres, no Redis: can Rails 8 pass the same 300-user stampede?'
   keywords: [rails, ruby, sqlite, solid-queue, conformance]
 mesh:
-  provides: [aforo-api-rails]
-  consumes: [aforo-contract, aforo-conformance-suite]
+  provides:
+    - { kind: api, name: aforo-api-rails }
+  consumes:
+    - { kind: api, name: aforo-contract }
+    - { kind: cli, name: aforo-conformance-suite }
   keys: []
   resources: []
   tech: auto
-  related: [r1-aforo-spec, l04-ref-api-go-gin, l02-ref-api-aspnet-core]
+  related:
+    - { project: r1-aforo-spec, type: complements }
+    - { project: l04-ref-api-go-gin, type: complements }
+    - { project: l02-ref-api-aspnet-core, type: complements }

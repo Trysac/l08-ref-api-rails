@@ -130,3 +130,14 @@ owner reviews the ADRs marked `revisable-por-miguel`.
 
 Need a Rails backend that stays simple and holds up, or a second opinion on when SQLite is enough?
 See the [portfolio hub](https://github.com/Trysac).
+
+## How to verify
+
+Prerequisites: Ruby 4.0.10 (per user, with the MSYS2 DevKit on Windows), Python 3 and `uv`, Node 24 and `make`. No Ruby on the machine? Use a `ruby:4.0.10` container for the Ruby steps.
+
+```bash
+make setup   # bundle install into vendor/bundle, clone r1-aforo-spec at the pinned tag into .aforo-spec, pre-push hook
+make ci      # rubocop, zeitwerk, brakeman, bundler-audit, RSpec with the 85 % gate, fast conformance, gitleaks
+```
+
+Expected: `make ci` ends with `conclusion: success`; the fast conformance profile reports 273 passed, 0 failed. Notes: on Windows the Hurl layer passes about 65 file paths to `hurl`; on a long checkout path `hurl.cmd` hits the 8191-character `cmd.exe` limit, so put `hurl.exe` (from `.aforo-spec/node_modules/@orangeopensource/hurl/dist`) on `PATH` and move the `.cmd` shims aside. With the app inside a container, run the suite with `--receiver-host 0.0.0.0 --receiver-url http://host.docker.internal:29101` so webhooks reach the host.

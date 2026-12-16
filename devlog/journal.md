@@ -60,3 +60,8 @@
 - Found on the way (E015): the limiter's sweep would have reset the 600-second invite window after a
   minute; each window now keeps its own length. Case 113 (any owner revokes any org token) passed with
   no change: the revoke was already org-scoped.
+
+## 2026-12-16 (session closure, C7)
+- Closure pass on a fresh clone of `main` (5ab90b4). Ruby is not installed on the main PC: the Ruby gates (rubocop, zeitwerk, brakeman, bundler-audit, RSpec) ran in a `ruby:4.0.10` container under the Docker lock (gems in a throw-away volume, removed afterwards), and the fast conformance suite ran on the host against the containerised app. First webhook layer run failed 5/6 because the receiver was on host loopback; re-run with `--receiver-host 0.0.0.0 --receiver-url http://host.docker.internal:29101`: 273/273.
+- osv-scanner flagged `addressable` and `websocket-driver`; bundle update fixed them. gitleaks clean over the full history; semgrep 10 findings accepted in docs/security-notes.md.
+- `portfolio.yaml` fixed to pass the hub validator. STATE.md and the checklist corrected: the repo is public. A native `make ci` run is listed under Falta.

@@ -133,3 +133,14 @@ resolución están en [`docs/reviews/`](docs/reviews/); cada requisito de la fic
 
 ¿Necesitas un backend Rails que siga siendo simple y aguante, o una segunda opinión sobre cuándo
 basta SQLite? Mira el [hub del portafolio](https://github.com/Trysac).
+
+## Cómo verificar
+
+Requisitos: Ruby 4.0.10 (por usuario, con el DevKit de MSYS2 en Windows), Python 3 y `uv`, Node 24 y `make`. ¿Sin Ruby en la máquina? Usa un contenedor `ruby:4.0.10` para los pasos Ruby.
+
+```bash
+make setup   # bundle install en vendor/bundle, clona r1-aforo-spec en la etiqueta fijada dentro de .aforo-spec, hook pre-push
+make ci      # rubocop, zeitwerk, brakeman, bundler-audit, RSpec con umbral del 85 %, conformidad rápida, gitleaks
+```
+
+Esperado: `make ci` termina con `conclusion: success`; el perfil rápido de conformidad da 273 aprobadas, 0 fallidas. Notas: en Windows la capa Hurl pasa unas 65 rutas a `hurl`; con una ruta de clon larga `hurl.cmd` supera el límite de 8191 caracteres de `cmd.exe`, así que pon `hurl.exe` (de `.aforo-spec/node_modules/@orangeopensource/hurl/dist`) en el `PATH` y aparta los shims `.cmd`. Con la app dentro de un contenedor, ejecuta la suite con `--receiver-host 0.0.0.0 --receiver-url http://host.docker.internal:29101` para que los webhooks lleguen al host.
