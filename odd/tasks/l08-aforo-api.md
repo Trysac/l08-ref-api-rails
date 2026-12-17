@@ -4,7 +4,7 @@ Objective: Implement the full Aforo contract (1.0.0, then 1.1.0, then 2.0.0) on 
 Branch: `main`
 Delivery: direct merge to main after local `make ci` (protocol §2.1, no pull requests)
 Runner: `python scripts/run_ci.py ci`
-Status: blocked (2026-12-16) - closure commit 5112094 is local only: the pre-push hook runs `make ci` natively and this PC has no Ruby. Container evidence (ruby:4.0.10) is in the 00a validation record. Proposal for Miguel: approve the push with `make ci` green in the ruby:4.0.10 container, or install Ruby/WSL on this PC.
+Status: done (2026-12-16) - v1.1.1 released: native `make ci` green with Ruby 4.0.9 on the main PC (pre-push hook ran it), gentle-ai review `review-302d0adc58cf7e33` approved (advisory findings only).
 
 ## Specs
 Sources: `private requirements sheet L08-ref-api-rails.md` (piece), `R1-comun.md` (family), contract `r1-aforo-spec` tag `v1.0.0` (`contract/openapi.yaml`, `docs/spec.md`), reference oracle `src/aforo_oracle`. Quoted verbatim where marked.

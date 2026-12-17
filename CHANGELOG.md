@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.1.1] — 2026-12-16
+
+### Fixed
+
+- Dependencies: addressable 2.10.0, public_suffix 7.1.0, websocket-driver 0.9.2 and websocket-extensions
+  0.3.0 close the 17 osv-scanner advisories (`docs/security-notes.md`). No API change; `AFORO_VERSION`
+  stays 1.1.0 and the contract stays r1-aforo-spec 2.0.0.
+
+### Changed
+
+- Closure pass: README verification notes, security notes, manifest fixes, Miguel checklist.
+- Native `make ci` green on Windows with Ruby 4.0.9 (RubyInstaller DevKit): 319 tests, conformance
+  273/273, gitleaks clean. Independent review (gentle-ai, lineage `review-302d0adc58cf7e33`) approved
+  with advisory findings only.
+
 ## [1.1.0] — 2026-11-21
 
 ### Changed (contract r1-aforo-spec 2.0.0, breaking for 1.x clients)
