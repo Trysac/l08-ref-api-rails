@@ -12,6 +12,11 @@ module Aforo
 
     def loopback_peer?(addr) = addr.to_s.empty? || (IPAddr.new(addr).loopback? rescue false) || addr.to_s.start_with?("::ffff:127.")
 
+    def test_peer_allowed?(env)
+      settings = Aforo::App.settings
+      settings.test_bind_any? || loopback_peer?(settings.client_address(env["REMOTE_ADDR"], env["HTTP_X_FORWARDED_FOR"]))
+    end
+
     def call(env)
       unless ActionDispatch::Request::HTTP_METHODS.include?(env["REQUEST_METHOD"])
         # A verb Rails does not know (QUERY, say) is still a method this API does not declare: route
@@ -23,7 +28,9 @@ module Aforo
       id = PRINTABLE.match?(given) ? given : SecureRandom.uuid
       env["action_dispatch.request_id"] = id
       # Test mode hands out tokens: loopback Host names and loopback peers only (reviews S14, S4).
-      if Aforo::App.test_mode? && (!LOOPBACK_HOSTS.include?(env["SERVER_NAME"].to_s) || !loopback_peer?(env["REMOTE_ADDR"]))
+      # The peer behind a trusted proxy (Thruster in the image) is the forwarded client, so the
+      # container refuses test-mode traffic from outside unless AFORO_TEST_BIND_ANY opts in.
+      if Aforo::App.test_mode? && (!LOOPBACK_HOSTS.include?(env["SERVER_NAME"].to_s) || !test_peer_allowed?(env))
         return [ 400, { "x-request-id" => id, "content-type" => "text/plain" }, [ "loopback hosts only in test mode\n" ] ]
       end
       status, headers, body = @app.call(env)

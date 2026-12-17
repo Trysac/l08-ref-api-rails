@@ -65,3 +65,21 @@
 - Closure pass on a fresh clone of `main` (5ab90b4). Ruby is not installed on the main PC: the Ruby gates (rubocop, zeitwerk, brakeman, bundler-audit, RSpec) ran in a `ruby:4.0.10` container under the Docker lock (gems in a throw-away volume, removed afterwards), and the fast conformance suite ran on the host against the containerised app. First webhook layer run failed 5/6 because the receiver was on host loopback; re-run with `--receiver-host 0.0.0.0 --receiver-url http://host.docker.internal:29101`: 273/273.
 - osv-scanner flagged `addressable` and `websocket-driver`; bundle update fixed them. gitleaks clean over the full history; semgrep 10 findings accepted in docs/security-notes.md.
 - `portfolio.yaml` fixed to pass the hub validator. STATE.md and the checklist corrected: the repo is public. A native `make ci` run is listed under Falta.
+
+## 2026-12-17 (docker phase, laptop)
+- Docker authorized by Miguel for D1-D5. Toolchain: RubyInstaller 4.0.10 per user, gems in vendor/bundle;
+  `.aforo-spec` is a git-ignored junction to the shared oracle checkout (spec/lib/core_spec.rb reads it).
+- Image: base `ruby:4.0.10-slim` pinned by digest, Puma moved to 127.0.0.1:3000 behind Thruster (only
+  port 80 is reachable), test gems left out (`BUNDLE_WITHOUT=development:test`), host files kept out of the
+  build context (`.dockerignore`: vendor/bundle, .aforo-spec, reports, deploy/secrets...). Cold build 187 s.
+- First Trivy image scan: 80 High (E018). Fixed: `apt-get upgrade` in the base stage (11 Debian fixes),
+  no curl and no sqlite3 CLI in the runtime (healthcheck through bash /dev/tcp), Thruster 0.1.28 -> 0.1.29
+  (Go stdlib and x/net), Litestream built from its v0.5.21 tag with go-jose 4.1.6. What is left has no
+  Debian fix yet (see docs/docker-phase.md).
+- Test mode in the container: behind Thruster the peer is always 127.0.0.1, which would have let any
+  container-network client through the loopback-peer guard. The guard now looks at the forwarded client
+  (X-Forwarded-For walked from a trusted proxy, shared with the rate limiter), and the container opts in
+  explicitly with `AFORO_TEST_BIND_ANY=true` (only with test mode; specs in core_spec and api_flow_spec).
+- 13:33 Docker Desktop stopped answering ("unable to start") while a Trivy fs scan ran; not caused by a
+  command of this repo as far as seen (WSL used 2 GB of 24 GB a minute before). Work committed and
+  pushed before retrying (E019).

@@ -1,0 +1,13 @@
+# Litestream in the image (docker phase D5): bin/docker-entrypoint runs the server under
+# `litestream replicate -exec` when LITESTREAM_REPLICA_PATH is set (a directory on its own volume).
+# The primary database and the queue database both replicate; restore with
+#   litestream restore -config /rails/deploy/litestream.yml -o <file> /rails/storage/aforo.sqlite3
+dbs:
+  - path: /rails/storage/aforo.sqlite3
+    replica:
+      type: file
+      path: ${LITESTREAM_REPLICA_PATH}/aforo
+  - path: /rails/storage/aforo-queue.sqlite3
+    replica:
+      type: file
+      path: ${LITESTREAM_REPLICA_PATH}/aforo-queue

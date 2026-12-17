@@ -365,4 +365,19 @@ RSpec.describe "Aforo API flows", type: :request do
     process(:get, "/healthz", headers: { "REMOTE_ADDR" => "203.0.113.7" })
     expect(response.status).to eq(400) # and loopback peers only
   end
+
+  it "treats the client behind a trusted proxy as the peer, and AFORO_TEST_BIND_ANY as the container opt-in" do
+    settings = Aforo::App.settings
+    allow(settings).to receive_messages(trusted_proxies: Set["127.0.0.1"], test_bind_any?: false)
+    forwarded = { "REMOTE_ADDR" => "127.0.0.1", "HTTP_X_FORWARDED_FOR" => "127.0.0.1, 172.18.0.1" }
+    process(:get, "/healthz", headers: forwarded)
+    expect(response.status).to eq(400) # Thruster forwards from loopback; the real client is the gateway
+    process(:get, "/healthz", headers: { "REMOTE_ADDR" => "127.0.0.1", "HTTP_X_FORWARDED_FOR" => "127.0.0.1" })
+    expect(response.status).to eq(200)
+    allow(settings).to receive_messages(trusted_proxies: Set["127.0.0.1"], test_bind_any?: true)
+    process(:get, "/healthz", headers: forwarded)
+    expect(response.status).to eq(200)
+    host! "attacker.example"
+    expect(call(:get, "/healthz").status).to eq(400) # the opt-in never lifts the Host guard
+  end
 end

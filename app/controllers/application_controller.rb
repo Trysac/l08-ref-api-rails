@@ -35,18 +35,7 @@ class ApplicationController < ActionController::API
   end
 
   # The client address: X-Forwarded-For is honoured only from AFORO_TRUSTED_PROXIES, walked right to left.
-  def client_ip
-    peer = normalize(request.env["REMOTE_ADDR"].to_s)
-    trusted = app.settings.trusted_proxies
-    xff = request.headers["X-Forwarded-For"].to_s
-    return peer if !trusted.include?(peer) || xff.empty?
-    xff.split(",").map(&:strip).reverse_each do |hop|
-      canonical = (Aforo::Settings.normalize_ip(hop) rescue nil)
-      return peer if canonical.nil?
-      return canonical unless trusted.include?(canonical)
-    end
-    peer
-  end
+  def client_ip = app.settings.client_address(request.env["REMOTE_ADDR"], request.headers["X-Forwarded-For"])
 
   # ------------------------------------------------------------ errors
 

@@ -1,6 +1,10 @@
 #!/bin/bash -e
 
-# If running the rails server then create or migrate existing database
 # bin/aforo prepares the databases itself before starting Puma.
+# With LITESTREAM_REPLICA_PATH set (docker phase D5), the server runs as Litestream's child, so
+# replication starts before it and makes a last sync after it stops.
+if [ -n "${LITESTREAM_REPLICA_PATH}" ] && [ "$#" -gt 0 ]; then
+  exec litestream replicate -config /rails/deploy/litestream.yml -exec "$*"
+fi
 
 exec "${@}"

@@ -2,13 +2,18 @@ require "ipaddr"
 
 module Aforo
   # Process configuration from the environment (spec §3.9), with the hardening the R1 twins share:
-  # test mode only on loopback; outside it a 32+ character webhook key and a JWT key file are
+  # test mode only on loopback (or, in a container, with the explicit AFORO_TEST_BIND_ANY opt-in); outside it a 32+ character webhook key and a JWT key file are
   # required. The database path is the primary SQLite file; the queue and cache files sit next to it.
   class Settings
     attr_reader :addr, :port, :db_path, :jwt_key_file, :webhook_key, :clock_fixed, :trusted_proxies, :otlp_endpoint
 
     def initialize(env = ENV)
       @test_mode = %w[true 1].include?(env["AFORO_TEST_MODE"].to_s.downcase)
+      # Docker phase D2: test mode inside an isolated container network whose port is published on
+      # 127.0.0.1 only. Honoured only together with test mode; production ignores it.
+      bind_any = %w[true 1].include?(env["AFORO_TEST_BIND_ANY"].to_s.downcase)
+      warn "AFORO_TEST_BIND_ANY is ignored without AFORO_TEST_MODE" if bind_any && !@test_mode
+      @test_bind_any = bind_any && @test_mode
       @port = Integer(env["AFORO_PORT"].presence || 8080, exception: false) || 8080
       @addr = env["AFORO_ADDR"].presence || "127.0.0.1"
       db = env["AFORO_DB_URL"].to_s
@@ -33,6 +38,19 @@ module Aforo
     end
 
     def test_mode? = @test_mode
+    def test_bind_any? = @test_bind_any
+
+    # The client address: X-Forwarded-For is honoured only from a trusted proxy, walked right to left.
+    def client_address(remote_addr, forwarded_for)
+      peer = (self.class.normalize_ip(remote_addr.to_s) rescue remote_addr.to_s)
+      return peer if !trusted_proxies.include?(peer) || forwarded_for.to_s.empty?
+      forwarded_for.to_s.split(",").map(&:strip).reverse_each do |hop|
+        canonical = (self.class.normalize_ip(hop) rescue nil)
+        return peer if canonical.nil?
+        return canonical unless trusted_proxies.include?(canonical)
+      end
+      peer
+    end
     def now = @clock_fixed || Time.now.utc
 
     # HMAC key of cursors and calendar tokens, derived (domain-separated) from the persistent key
@@ -63,7 +81,7 @@ module Aforo
     def harden!
       if test_mode?
         # Test mode hands out owner tokens without a password: never off loopback (spec §3.9).
-        raise ArgumentError, "AFORO_TEST_MODE requires a loopback AFORO_ADDR" unless loopback?(addr)
+        raise ArgumentError, "AFORO_TEST_MODE requires a loopback AFORO_ADDR (or AFORO_TEST_BIND_ANY)" unless loopback?(addr) || test_bind_any?
         return
       end
       if webhook_key.to_s.length < 32

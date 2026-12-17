@@ -205,6 +205,12 @@ RSpec.describe "Aforo core" do
       expect { settings({}) }.to raise_error(ArgumentError, /AFORO_WEBHOOK_SECRET_KEY/)
       expect { settings("AFORO_WEBHOOK_SECRET_KEY" => "k" * 32) }.to raise_error(ArgumentError, /JWT/)
       expect { settings("AFORO_TEST_MODE" => "true", "AFORO_ADDR" => "0.0.0.0") }.to raise_error(ArgumentError, /loopback/)
+      any = settings("AFORO_TEST_MODE" => "true", "AFORO_ADDR" => "0.0.0.0", "AFORO_TEST_BIND_ANY" => "true")
+      expect(any.test_bind_any?).to be(true) # the container opt-in (docker phase D2)
+      expect do
+        expect(settings("AFORO_WEBHOOK_SECRET_KEY" => "k" * 32, "AFORO_JWT_PRIVATE_KEY_FILE" => "jwt.pem",
+                        "AFORO_TEST_BIND_ANY" => "true").test_bind_any?).to be(false)
+      end.to output(/ignored without AFORO_TEST_MODE/).to_stderr
       expect { settings("AFORO_TEST_MODE" => "true", "AFORO_DB_URL" => "postgres://x") }.to raise_error(ArgumentError, /SQLite/)
       expect { settings("AFORO_TEST_MODE" => "true", "AFORO_CLOCK_FIXED" => "soon") }.to raise_error(ArgumentError, /RFC 3339/)
       expect { settings("AFORO_TEST_MODE" => "1", "AFORO_TRUSTED_PROXIES" => "nope") }.to raise_error(ArgumentError, /not an IP/)
@@ -212,6 +218,10 @@ RSpec.describe "Aforo core" do
                       "AFORO_TRUSTED_PROXIES" => "::ffff:10.0.0.1, 10.0.0.2", "AFORO_DB_URL" => "sqlite://x.sqlite3")
       expect(prod.test_mode?).to be(false)
       expect(prod.trusted_proxies).to include("10.0.0.1", "10.0.0.2")
+      expect(prod.client_address("10.0.0.2", "198.51.100.9, 10.0.0.1")).to eq("198.51.100.9")
+      expect(prod.client_address("10.0.0.2", "not-an-ip")).to eq("10.0.0.2")
+      expect(prod.client_address("10.0.0.2", "10.0.0.1")).to eq("10.0.0.2")
+      expect(prod.client_address("203.0.113.7", "198.51.100.9")).to eq("203.0.113.7")
       expect(prod.signing_key).to be_present
       expect(prod.queue_db_path).to eq("x-queue.sqlite3")
       test = settings("AFORO_TEST_MODE" => "1", "AFORO_CLOCK_FIXED" => "2027-03-01T12:00:00Z")

@@ -12,8 +12,8 @@ Runner: `docker compose up -d --wait && make conformance`
 ## Tasks
 | ID | Task | Specs | Route | Status | Commit |
 |---|---|---|---|---|---|
-| D1 | Image (`Dockerfile`, Thruster + `bin/aforo`, non-root, one volume), size, Trivy scan (0 High/Critical) | S1, S2 | inline | needs-miguel (authorize Docker; estimated RAM: 1 GB) | |
-| D2 | `compose.yaml` with one service; full conformance against it. Test mode refuses non-loopback addresses by design, so the container needs an explicit opt-in for an isolated network (for example `AFORO_TEST_BIND_ANY=true`, honoured only together with test mode) | S1, S2 | inline | needs-miguel (authorize Docker; estimated RAM: 1.5 GB) | |
-| D3 | OWASP ZAP API scan against the compose stack (0 High) | S1 | inline | needs-miguel (authorize Docker; estimated RAM: 2 GB) | |
-| D4 | Linux bench with YJIT: the R1 fixed profile with k6 from its own cgroup (200 RPS for 3 min, 5 % writes; cold start, RSS, max RPS with p99 < 250 ms, scc), the stampede and the spread baseline (no Windows backlog cap). Puma cluster mode only after the rate-limit windows move to a shared store (ADR 0002) | S1, S2 | inline | needs-miguel (authorize Docker; estimated RAM: 1.5 GB) | |
-| D5 | Litestream in the image against a volume, restore time on Linux; devcontainer; `vhs` recording of a one-service `docker compose up` | S1, S2 | inline | needs-miguel (authorize Docker; estimated RAM: 1 GB) | |
+| D1 | Image (`Dockerfile`, Thruster + `bin/aforo`, non-root, one volume), size, Trivy scan (0 High/Critical) | S1, S2 | inline | in-progress (authorized 2026-12-17) | |
+| D2 | `compose.yaml` with one service; full conformance against it. Test mode refuses non-loopback addresses by design, so the container needs an explicit opt-in for an isolated network (for example `AFORO_TEST_BIND_ANY=true`, honoured only together with test mode) | S1, S2 | inline | in-progress (authorized 2026-12-17) | |
+| D3 | OWASP ZAP API scan against the compose stack (0 High) | S1 | inline | in-progress (authorized 2026-12-17) | |
+| D4 | Linux bench with YJIT: the R1 fixed profile with k6 from its own cgroup (200 RPS for 3 min, 5 % writes; cold start, RSS, max RPS with p99 < 250 ms, scc), the stampede and the spread baseline (no Windows backlog cap). Puma cluster mode only after the rate-limit windows move to a shared store (ADR 0002) | S1, S2 | inline | in-progress (authorized 2026-12-17) | |
+| D5 | Litestream in the image against a volume, restore time on Linux; devcontainer; `vhs` recording of a one-service `docker compose up` | S1, S2 | inline | in-progress (authorized 2026-12-17) | |

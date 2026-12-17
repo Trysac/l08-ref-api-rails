@@ -1,0 +1,10 @@
+# Litestream in the image (docker phase D5): replicate both SQLite files to a second volume.
+#   docker compose -f compose.yaml -f compose.test.yaml -f compose.backup.yaml up -d --wait
+#   python scripts/docker_litestream.py     # writes traffic, stops the service, times the restore
+services:
+  api:
+    environment:
+      LITESTREAM_REPLICA_PATH: /rails/backup
+    volumes: ["aforo-backup:/rails/backup"]
+volumes:
+  aforo-backup: {}

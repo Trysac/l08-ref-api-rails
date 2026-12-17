@@ -26,4 +26,4 @@ none
 | Block | Content | Status | Verify |
 |---|---|---|---|
 | B1 | Full Aforo contract 2.0.0 in Ruby on Rails on SQLite, green on the conformance suite | done (379/379, v1.1.0) | `python scripts/run_ci.py ci && python scripts/run_ci.py e2e` |
-| DP | Docker phase (image, compose, ZAP, Linux bench, Litestream in the image) | needs-miguel | `odd/tasks/docker-phase.md` |
+| DP | Docker phase (image, compose, ZAP, Linux bench, Litestream in the image) | in-progress | `odd/tasks/docker-phase.md` |

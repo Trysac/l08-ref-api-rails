@@ -36,3 +36,19 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# Docker phase: nothing host-specific or generated enters the build context.
+/vendor/bundle
+/.aforo-spec
+/reports
+/coverage
+/evidence
+/devlog
+/artifacts
+/deploy/secrets
+/docs
+/odd
+/bench
+/spec
+/.githooks
+/.claude
