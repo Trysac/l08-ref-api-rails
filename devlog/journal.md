@@ -80,6 +80,6 @@
   container-network client through the loopback-peer guard. The guard now looks at the forwarded client
   (X-Forwarded-For walked from a trusted proxy, shared with the rate limiter), and the container opts in
   explicitly with `AFORO_TEST_BIND_ANY=true` (only with test mode; specs in core_spec and api_flow_spec).
-- 13:33 Docker Desktop stopped answering ("unable to start") while a Trivy fs scan ran; not caused by a
-  command of this repo as far as seen (WSL used 2 GB of 24 GB a minute before). Work committed and
-  pushed before retrying (E019).
+- 13:33 Docker Desktop stopped answering ("unable to start") while a Trivy fs scan ran. Cause: drive C:
+  full; the engine's bbolt database is corrupted and Docker needs a data reset (Miguel). Work pushed;
+  Docker work paused on the coordinator's order, state in docs/docker-phase.md (E019).
