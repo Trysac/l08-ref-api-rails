@@ -6,7 +6,7 @@ on 20881 (`--non-test-target`, mandatory for the security verdict), waits for /r
 land in reports/conformance/, the summary in evidence/ (spec repo conventions). Reused from L01.
 
 Usage: python scripts/conformance.py [--fast] [--only acceptance,race]
-Against a running stack: AFORO_CONFORMANCE_TARGET=http://127.0.0.1:20880
+Against a running stack: AFORO_CONFORMANCE_TARGET=http://127.0.0.1:20883
 AFORO_CONFORMANCE_RECEIVER_URL=http://host.docker.internal:29101 (compose.test.yaml).
 """
 
@@ -70,7 +70,7 @@ def _busy(port: int) -> bool:
         return sock.connect_ex(("127.0.0.1", port)) == 0
 
 
-def _ready(url: str, timeout: float = 90.0) -> None:
+def _ready(url: str, timeout: float = 240.0) -> None:  # a loaded laptop boots Rails in 40+ s (E020)
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:

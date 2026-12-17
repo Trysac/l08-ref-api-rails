@@ -17,7 +17,7 @@ inside `done`. No secrets or client data in these files.
 - The error precedence of spec §3.1 lives in `ApplicationController`'s before_actions and in each
   use case; keep it. Route policies live in `config/routes.rb`.
 - `lib/aforo` is required explicitly (config/initializers/aforo.rb), not autoloaded.
-- No Docker (protocol §3.0); the image and compose are docker-phase work (`odd/tasks/docker-phase.md`).
+- Docker only for the docker phase (protocol §3.0): image, compose and results in `docs/docker-phase.md`.
 - Toolchain per user: RubyInstaller portable in `~/.toolchains` (with MSYS2 DevKit); gems in
   `vendor/bundle`. Never install anything globally.
 - Validation is local: `python scripts/run_ci.py ci` (the pre-push hook runs it); `e2e` before a
@@ -25,4 +25,4 @@ inside `done`. No secrets or client data in these files.
 - Shell heredocs mangle escapes (`\n`, `\`) in Ruby and Python: write such files with the editor.
 - Commits: repo-local identity (Miguel, GitHub noreply address); no co-author trailers.
 - Every session, error and validation goes to `devlog/` (schema `devlog.v1`).
-- Ports: 20880 test mode, 20881 non-test probe, 20885-20892 measurements (block 20800-20899).
+- Ports: 20880 test mode, 20881 non-test probe, 20883 the compose stack, 20885-20892 measurements (block 20800-20899).

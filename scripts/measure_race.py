@@ -132,7 +132,13 @@ def main() -> int:
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--events", type=int, default=1, help="spread the clients over this many events")
     parser.add_argument("--out", default="race.json")
+    parser.add_argument("--base", help="an already running test-mode API (docker phase D4), e.g. http://127.0.0.1:80")
     args = parser.parse_args()
+    if args.base:
+        global BASE
+        BASE = args.base.rstrip("/")
+        rounds = [one_round(args.clients, args.capacity, args.events) for _ in range(args.rounds)]
+        return report(args, rounds, "SQLite in the Linux image (Docker, YJIT), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads behind Thruster, one process")
     db = ROOT / "reports" / "race.sqlite3"
     for suffix in ("", "-wal", "-shm"):
         Path(f"{db}{suffix}").unlink(missing_ok=True)
@@ -152,6 +158,10 @@ def main() -> int:
     finally:
         proc.terminate()
         proc.wait(timeout=20)
+    return report(args, rounds, "SQLite (the production database of this twin), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads, one process")
+
+
+def report(args: argparse.Namespace, rounds: list[dict[str, object]], store: str) -> int:
     summary = {
         "clients": args.clients, "capacity": args.capacity, "events": args.events, "rounds": rounds,
         "allInvariantsHold": all(r["invariantsHold"] for r in rounds),
@@ -159,7 +169,7 @@ def main() -> int:
         "serverErrorsTotal": sum(r["serverErrors"] for r in rounds),
         "busyExceptionsTotal": sum(r["busyExceptions"] for r in rounds),
         "refusedConnectsTotal": sum(r["clientErrors"] for r in rounds),
-        "store": "SQLite (the production database of this twin), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads, one process",
+        "store": store,
     }
     target = ROOT / "docs" / "measurements" / args.out
     target.parent.mkdir(parents=True, exist_ok=True)

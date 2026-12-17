@@ -23,7 +23,7 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = os.environ.get("AFORO_BASE", "http://127.0.0.1:20880")
+BASE = os.environ.get("AFORO_BASE", "http://127.0.0.1:20883")
 ORG = "a35371ea-7ea7-5fdc-8683-300fcba5912f"
 HALL = "5c5980fc-f034-5033-8192-55b686085fc5"
 TABLES = ["users", "memberships", "events", "bookings", "audit_entries", "idempotency_records", "webhook_deliveries"]

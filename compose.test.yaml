@@ -1,6 +1,6 @@
 # Test mode on the compose stack (docker phase D2, D4): the conformance suite and the bench.
 #   docker compose -f compose.yaml -f compose.test.yaml up -d --wait
-#   AFORO_CONFORMANCE_TARGET=http://127.0.0.1:20880 \
+#   AFORO_CONFORMANCE_TARGET=http://127.0.0.1:20883 \
 #   AFORO_CONFORMANCE_RECEIVER_URL=http://host.docker.internal:29101 python scripts/conformance.py
 # Test mode answers loopback peers only; behind Thruster the peer is the forwarded client (the
 # Docker gateway), so AFORO_TEST_BIND_ANY opts in for this container (honoured only with test

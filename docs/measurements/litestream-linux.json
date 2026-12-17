@@ -1,0 +1,21 @@
+{
+  "litestream": "0.5.21 (in the image)",
+  "platform": "Linux container (Docker Desktop, WSL2), Ruby 4.0.10 with YJIT",
+  "replica": "file replica on its own volume (aforo-backup), no cloud",
+  "bookingsWritten": 200,
+  "restoreMs": 134,
+  "restoredMatches": true,
+  "comparison": "row counts and a SHA-256 of every row in rowid order, per table",
+  "rows": {
+    "users": 214,
+    "memberships": 230,
+    "events": 70,
+    "bookings": 620,
+    "audit_entries": 220,
+    "idempotency_records": 200,
+    "webhook_deliveries": 210
+  },
+  "dataVolumeMB": 25.61,
+  "replicaMB": 2.23,
+  "note": "the data set is the seed plus 10 events and 200 bookings; the service was stopped before the restore"
+}

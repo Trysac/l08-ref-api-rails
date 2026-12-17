@@ -83,3 +83,20 @@
 - 13:33 Docker Desktop stopped answering ("unable to start") while a Trivy fs scan ran. Cause: drive C:
   full; the engine's bbolt database is corrupted and Docker needs a data reset (Miguel). Work pushed;
   Docker work paused on the coordinator's order, state in docs/docker-phase.md (E019).
+- 14:15 Root cause from the coordinator: C: hit 0 bytes free while six agents built images in parallel
+  without pruning. Miguel approved wiping Docker's data; this repo's earlier images, volumes and stack
+  went with it. Lesson and rule (brief addenda 14:15/14:30): `df -h /c` before each build, pull or heavy
+  test (>= 20 GB free), prune own images and build cache as you go, push finished work before each build.
+- 14:15 Resumed: rebuilt cold in 369 s (base images pulled again), 613 MB.
+- 14:20 Trivy on the rebuilt image: 48 High, all Debian packages with no fix published (0 with
+  `--ignore-unfixed`), 0 Critical; the Litestream binary built with go-jose 4.1.6 is clean. Trivy fs on
+  the tracked files (vuln, secret, misconfig): 0. Full conformance against the test-mode stack,
+  through Thruster, with the receiver on the host: 379/379 (E020 first: the local non-test probe
+  booted too slowly on the loaded laptop).
+- 14:40-15:15 D5 Litestream (restore 134 ms, all rows identical, after E021), D4 bench (k6 in the API's
+  network namespace; one Puma process tops out near 75 RPS with p99 < 250 ms, 200 RPS not met; the
+  first fixed run sent non-UUID Idempotency-Keys, kept as invalid), stampede and spread on Linux, ZAP
+  (0 High, 0 Medium). The compose port moved to 20883 so the stack never collides with `make ci`.
+- Learned: on a laptop shared with other stacks, two identical k6 runs differed up to 5x in p99; a
+  YJIT comparison needs a quiet machine.
+- Teardown done: stack, volumes, image, Trivy cache, build cache.

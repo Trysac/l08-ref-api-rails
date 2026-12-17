@@ -6,7 +6,8 @@
 //     grafana/k6:1.8.3@sha256:... run --summary-export=/dev/stdout - < bench/k6-profile.js
 // setup() resets to the seed and makes 900 members (3 x 300, /__test__/users) and 40 published
 // events of 2,000 seats, so the per-user quota (120/min) never bites at these rates. A write picks
-// a random (member, event) pair: 201 is a new booking, 409 the rare repeat of a pair.
+// a random (member, event) pair with a UUID Idempotency-Key (the contract requires one): 201 is a
+// new booking, 409 the rare repeat of a pair.
 import http from "k6/http";
 import { check } from "k6";
 
@@ -64,7 +65,7 @@ export default function (data) {
   const roll = Math.random();
   if (roll < 0.05) {
     const r = http.post(`${BASE}/api/v1/orgs/${ORG}/events/${event}/bookings`, JSON.stringify({ seats: 1 }), {
-      headers: { ...auth, ...JSON_HEADERS, "Idempotency-Key": `${__VU}-${__ITER}-${Math.random()}` },
+      headers: { ...auth, ...JSON_HEADERS, "Idempotency-Key": crypto.randomUUID() },
       tags: { kind: "write" }, responseCallback: http.expectedStatuses(201, 409),
     });
     check(r, { "write 201/409": (x) => x.status === 201 || x.status === 409 });
