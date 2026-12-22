@@ -1,0 +1,13 @@
+{
+  "name": "aforo-l08 (Ruby on Rails)",
+  "build": { "dockerfile": "Dockerfile" },
+  "workspaceFolder": "/workspaces/l08-ref-api-rails",
+  "remoteUser": "dev",
+  "containerEnv": { "AFORO_PORT": "20880" },
+  "postCreateCommand": "bundle install && ruby bin/rails zeitwerk:check",
+  "forwardPorts": [20880],
+  "runArgs": ["--memory=2g"],
+  "customizations": {
+    "vscode": { "extensions": ["Shopify.ruby-lsp"] }
+  }
+}

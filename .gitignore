@@ -17,3 +17,4 @@ evidence/local/
 /config/credentials.yml.enc
 .env
 deploy/secrets/
+__pycache__/

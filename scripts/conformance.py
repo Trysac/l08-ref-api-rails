@@ -70,9 +70,11 @@ def _busy(port: int) -> bool:
         return sock.connect_ex(("127.0.0.1", port)) == 0
 
 
-def _ready(url: str, timeout: float = 240.0) -> None:  # a loaded laptop boots Rails in 40+ s (E020)
+def _ready(url: str, timeout: float = 240.0, proc: subprocess.Popen | None = None) -> None:  # a loaded laptop boots Rails in 40+ s (E020)
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
+        if proc is not None and proc.poll() is not None:  # it died: no point waiting the full timeout (E028)
+            raise RuntimeError(f"{url}: the app exited with {proc.returncode} before it was ready")
         try:
             with urllib.request.urlopen(f"{url}/readyz", timeout=2) as resp:  # noqa: S310
                 if resp.status == 200:
@@ -111,7 +113,7 @@ def app(port: int, test_mode: bool) -> Iterator[str]:
                                 stdout=log, stderr=subprocess.STDOUT)
         url = f"http://127.0.0.1:{port}"
         try:
-            _ready(url)
+            _ready(url, proc=proc)
             if proc.poll() is not None:
                 raise RuntimeError(f"app on {port} exited; see {log_path}")
             yield url

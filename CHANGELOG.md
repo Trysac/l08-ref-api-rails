@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Puma cluster mode on Linux (`WEB_CONCURRENCY`, 4 workers in `compose.yaml`, ADR 0006): the
+  rate-limit windows and idempotency in-flight markers move to a shared SQLite file when there is
+  more than one worker, and the metrics to per-process files summed on scrape. One process (Windows,
+  `WEB_CONCURRENCY=1`) keeps the memory store. No API change.
+- `.devcontainer/` (verified with the Dev Containers CLI) and the `vhs` recording of
+  `docker compose up` (`docs/img/compose-up.gif`, `scripts/vhs/`).
+- `scripts/docker_bench.py` and `bench/state-store.rb` (the figures in ADR 0006).
+
+### Fixed
+
+- `/metrics` now carries yabeda-rails' request metrics (they were never installed under `bin/aforo`)
+  and the real busy timeout (the gauge read 0).
+- `rspec spec/lib` alone no longer fails on lazily drawn routes.
+- `scripts/conformance.py` stops waiting as soon as a local app process exits.
+
 ## [1.1.1] — 2026-12-16
 
 ### Fixed

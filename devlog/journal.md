@@ -100,3 +100,29 @@
 - Learned: on a laptop shared with other stacks, two identical k6 runs differed up to 5x in p99; a
   YJIT comparison needs a quiet machine.
 - Teardown done: stack, volumes, image, Trivy cache, build cache.
+
+## 2026-12-21 — wave 2: Puma cluster (backlog item 6), devcontainer and vhs (item 9)
+
+- 16:42 Started wave 2 (green light from Miguel). Read the brief, ADR 0002, the docker phase notes.
+  Found: `core.hooksPath` was not set in this checkout, so the pre-push gate was not running; set it
+  to the repo's own `.githooks` (what `make setup` does).
+- 16:46 Unclean laptop reboot (the whole machine) while the baseline RSpec run was starting; nothing
+  had been written yet. 16:55 resumed: working tree clean, no containers of this project, Docker
+  Desktop back, C: 77 GB free.
+- 17:00-17:45 Shared state (`lib/aforo/shared_state.rb`): memory store for one process, SQLite file for
+  Puma workers (one UPSERT ... RETURNING per hit, WAL, synchronous=OFF, wiped at boot). Devcontainer
+  built and verified with the Dev Containers CLI (RSpec 50/50 inside); it exposed E026. A 4-worker
+  smoke test exposed E023 (`/metrics` 500), E024 (request metrics never installed) and E025.
+- 17:45-18:45 Under the conformance lock: store microbench (E027 found and fixed), worker matrix,
+  saturation steps, YJIT on/off. The afternoon was quieter than 2026-12-17: one process met
+  200 RPS for 3 min (p99 215 ms) where it had reached 106-114 RPS; the stable difference is the
+  ceiling (about 270 RPS for one process, about 600 for four). Chose 4 workers and 1 GiB (ADR 0006).
+  YJIT showed no gain again, now on a calmer machine; kept on (sheet) with a proposal for Miguel.
+- 18:46 First conformance run against the 4-worker stack stopped before the suite (E028: bin/aforo
+  needed bundler before puma/cli; the script waited 240 s for a dead probe). Lock released for the
+  other repos waiting; `vhs` recording made meanwhile (recorder in a container, Docker Desktop host
+  path mount so compose's secret files resolve).
+- 19:48-19:57 (lock handed over by the coordinator): full conformance against the 4-worker stack
+  379/379; stampede with 4 workers exact in 5 rounds, p99 median 1,224 ms.
+- Learned: on a shared laptop, compare worker counts by where throughput falls behind the target,
+  not by p99; a smoke test of the cluster before the bench found three real defects in /metrics.

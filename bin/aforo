@@ -12,6 +12,10 @@ if ARGV.first == "keygen"
   exit 0
 end
 
+# Puma is loaded before the app: yabeda-rails only installs its request metrics when its railtie
+# sees a server (Puma::CLI) while the app boots; loaded later, /metrics had no request metrics.
+require_relative "../config/boot" # bundler first: puma comes from the bundle
+require "puma/cli"
 require_relative "../config/environment"
 
 if ARGV.first == "policies"
@@ -26,10 +30,16 @@ if settings.test_mode?
     [ "", "-wal", "-shm" ].each { |s| File.delete(path + s) if File.exist?(path + s) }
   end
 end
+# Puma workers (ADR 0006): the shared rate-limit file and the metric files start empty, like the
+# memory they replace; this runs once, before Puma forks.
+Aforo::SharedState::SqliteStore.wipe(settings.state_db_path) if settings.shared_state?
+if (metrics_dir = Aforo::Metrics.multi_process_dir)
+  Dir.glob(File.join(metrics_dir, "*.bin")).each { |f| File.delete(f) }
+end
 ActiveRecord::Tasks::DatabaseTasks.prepare_all
 Aforo::App.boot!(settings)
 Aforo::App.reset! if settings.test_mode?
-Rails.logger.warn("aforo listening on #{settings.addr}:#{settings.port} test_mode=#{settings.test_mode?} db=#{settings.db_path}")
+Aforo::App.state.close # the workers open their own handle on the shared file (ADR 0006)
+Rails.logger.warn("aforo listening on #{settings.addr}:#{settings.port} test_mode=#{settings.test_mode?} workers=#{settings.workers} db=#{settings.db_path}")
 
-require "puma/cli"
 Puma::CLI.new([ "-C", File.expand_path("../config/puma.rb", __dir__) ]).run

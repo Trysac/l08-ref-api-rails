@@ -2,4 +2,4 @@ schema: mirador.v1
 code: "L08"
 name: Aforo API Ruby on Rails
 phase: F6
-phase_goal: "Released 1.1.0 (contract 2.0.0); publication and Docker phase wait on Miguel"
+phase_goal: "Released 1.1.1 (contract 2.0.0); Docker phase done (wave 2: Puma cluster, ADR 0006); publication decisions wait on Miguel"

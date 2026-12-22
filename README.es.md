@@ -16,8 +16,9 @@ Una API de reservas para eventos con aforo limitado (charlas, talleres, salas) q
 asiento que no tiene. Implementa el [contrato Aforo 2.0.0](https://github.com/Trysac/r1-aforo-spec)
 (OpenAPI 3.1, 45 operaciones) sobre Rails 8.1 y la califica la suite de conformidad de caja negra
 de la familia. Es el gemelo de R1 de **una persona, cero infraestructura**: SQLite es la base de
-datos de producción, Solid Queue envía los webhooks dentro de Puma y todo el servicio es un proceso
-y dos archivos SQLite. Es la respuesta honesta a "¿cuándo no necesito PostgreSQL?", con la
+datos de producción, Solid Queue envía los webhooks dentro de Puma y todo el servicio es un
+contenedor y un volumen de archivos SQLite (un proceso Puma en Windows; cuatro workers en la imagen
+Linux, ADR 0006). Es la respuesta honesta a "¿cuándo no necesito PostgreSQL?", con la
 estampida de 300 clientes como prueba.
 
 ## Resultados
@@ -107,6 +108,7 @@ flowchart LR
 | [0003](docs/adr/0003-solid-queue-instead-of-redis-and-sidekiq.md) | Solid Queue en Puma en lugar de Redis y Sidekiq; sin Solid Cache |
 | [0004](docs/adr/0004-committee-the-spec-validates-every-test.md) | Committee: el contrato valida las pruebas |
 | [0005](docs/adr/0005-toolchain-tests-and-operations.md) | Toolchain, pila de pruebas y valores de operación |
+| [0006](docs/adr/0006-puma-cluster-with-shared-limits-in-sqlite.md) | Puma en modo cluster (4 workers) con las ventanas del límite de tasa en un SQLite compartido (enmienda 0002) |
 
 ## Cómo se construyó
 
@@ -120,8 +122,11 @@ resolución están en [`docs/reviews/`](docs/reviews/); cada requisito de la fic
 
 ## Limitaciones
 
-- Un proceso: el modo cluster de Puma necesita `fork`, que Windows no tiene. En Linux, más workers
-  seguirían serializando las escrituras en SQLite, que es justo lo que este gemelo mide.
+- Un proceso en Windows: el modo cluster de Puma necesita `fork`. La imagen Linux corre 4 workers
+  (`WEB_CONCURRENCY`, ADR 0006) y comparte entre ellos las ventanas del límite de tasa, las marcas en
+  vuelo y las métricas mediante archivos; las escrituras siguen serializadas en SQLite, que es justo
+  lo que este gemelo mide. Una sola máquina: el archivo de estado es local; un segundo host
+  necesitaría un almacén en red.
 - En esta edición cliente de Windows la cola de conexiones pendientes está limitada a unas 200, así
   que una ráfaga de 300 conexiones simultáneas puede ver algunas conexiones rechazadas antes de que
   Puma las acepte; el benchmark las reporta aparte (ADR 0001). La imagen, las cifras en Linux con

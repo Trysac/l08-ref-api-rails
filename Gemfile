@@ -20,6 +20,9 @@ gem "argon2", "~> 2.3"
 # Observability (sheet section 2)
 gem "yabeda-rails", "~> 0.11"
 gem "yabeda-prometheus", "~> 0.9"
+# prometheus-client 4.x reads its multi-process files (Puma workers, ADR 0006) with CGI.parse, which
+# Ruby 4.0 no longer ships; yabeda-prometheus 0.9 keeps prometheus-client below 5.
+gem "cgi", "~> 0.5"
 gem "opentelemetry-sdk", "~> 1.13"
 gem "opentelemetry-exporter-otlp", "~> 0.37"
 gem "opentelemetry-instrumentation-all", "~> 0.102"

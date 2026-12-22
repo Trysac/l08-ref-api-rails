@@ -18,7 +18,7 @@ module Aforo
       delegate_missing_to :instance
     end
 
-    attr_reader :settings, :issuer, :signer, :box, :catalog, :limiter, :seed, :seed_hash, :in_flight
+    attr_reader :settings, :issuer, :signer, :box, :catalog, :limiter, :seed, :seed_hash, :state
 
     def initialize(settings)
       @settings = settings
@@ -26,10 +26,10 @@ module Aforo
       @signer = Signer.new(settings.signing_key)
       @box = SecretBox.new(settings.webhook_key)
       @catalog = ProblemCatalog.new(Contract.problems)
-      @limiter = RateLimiter.new
+      @state = SharedState.build(settings) # memory, or SQLite shared by Puma workers (ADR 0006)
+      @limiter = RateLimiter.new(@state)
       @seed = Contract.seed
       @seed_hash = PasswordHasher.hash(seed.dig("defaults", "password")) # once: seed and test users share it
-      @in_flight = Concurrent::Map.new
       @draining = false
     end
 
@@ -42,11 +42,10 @@ module Aforo
     # Test mode (spec §3.9): back to the seed, limits and in-flight markers cleared.
     def reset!
       SeedLoader.reset!(seed, seed_hash, box)
-      limiter.clear
-      in_flight.clear
+      state.clear # rate-limit windows and in-flight markers, for every worker
     end
 
-    def claim(user, key) = in_flight.put_if_absent("#{user}:#{key}", true).nil?
-    def release(user, key) = in_flight.delete("#{user}:#{key}")
+    def claim(user, key) = state.claim("#{user}:#{key}", Process.clock_gettime(Process::CLOCK_MONOTONIC))
+    def release(user, key) = state.release("#{user}:#{key}")
   end
 end

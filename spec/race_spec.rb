@@ -68,5 +68,7 @@ RSpec.describe "Booking race against Puma" do
     expect(availability.values_at("seatsTaken", "waitlistTaken")).to eq([ 20, 10 ])
     _, metrics = http(base, "get", "/metrics")
     expect(metrics).to include("aforo_bookings_total")
+    expect(metrics).to include("rails_requests_total{") # yabeda-rails installed under bin/aforo
+    expect(metrics).to include("aforo_sqlite_busy_timeout_ms 5000.0")
   end
 end

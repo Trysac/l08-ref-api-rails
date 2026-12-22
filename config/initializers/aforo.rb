@@ -1,5 +1,5 @@
 # The framework-free core of the service (lib/aforo), required in dependency order.
-%w[problem domain contract security settings views seed_loader metrics app policies].each do |name|
+%w[problem domain contract security shared_state settings views seed_loader metrics app policies].each do |name|
   require Rails.root.join("lib", "aforo", name).to_s
 end
 

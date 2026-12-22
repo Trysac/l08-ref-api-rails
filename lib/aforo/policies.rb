@@ -16,7 +16,11 @@ module Aforo
 
     module_function
 
-    def report(rows = AforoRoutes::ALL)
+    # Rails 8 draws the routes lazily outside eager loading (config/routes.rb defines AforoRoutes),
+    # so a lone `rspec spec/lib` found no AforoRoutes: load them first.
+    def report(rows = nil)
+      Rails.application.reload_routes_unless_loaded if defined?(Rails.application.reload_routes_unless_loaded)
+      rows ||= AforoRoutes::ALL
       paths = Contract.openapi.fetch("paths")
       gaps = 0
       lines = rows.sort_by { |r| [ AforoRoutes.template(r.path), r.verb ] }.map do |r|

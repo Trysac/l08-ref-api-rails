@@ -1,6 +1,7 @@
 # ADR-0002: The contract pipeline in a Rails API, and what replaces the stock pieces
 
 - Status: accepted (revisable-por-miguel)
+- Amended by: [ADR 0006](0006-puma-cluster-with-shared-limits-in-sqlite.md) (2026-12-21): Puma cluster mode; the rate-limit windows, in-flight markers and metrics shared through files
 - Date: 2026-11-21
 - Deciders: principal engineer (agent); Miguel reviews
 
@@ -41,6 +42,8 @@ Process-wide state (review A7): the rate-limit windows, the idempotency in-fligh
 argon2 slots live in the one Puma process. With Puma's cluster mode (Linux, docker phase D4)
 each worker would hold its own copy and a user's 120/min would become 120 per worker; D4 keeps one
 worker, or moves the windows into SQLite (one small write per request) before adding workers.
+(2026-12-21, ADR 0006: the second path was taken; with `WEB_CONCURRENCY > 1` the windows and markers
+live in a shared SQLite file, the memory store stays for one process.)
 
 Spec 2.0 (1.1.0 of this twin): `addMember` carries a second per-user policy, `invite` (20 per user
 per 600 s), as the route default `aforo_user`. `user_limit` hits it right after the `user` limit, so

@@ -101,6 +101,73 @@ idempotency 200, deliveries 210); data volume 25.6 MB, replica 2.2 MB
 (`docs/measurements/litestream-linux.json`). First try failed: the new volume was root-owned (E021).
 Not done: the devcontainer and the `vhs` recording.
 
+## Wave 2 (2026-12-21): Puma cluster mode, devcontainer, vhs
+
+Backlog items 6 and 9, green light from Miguel. Same laptop, shared with other agents' stacks (about a
+dozen containers of other projects ran during the benches), so the 60-second p99s are noisy; the
+saturation points and the 3-minute runs are the figures to read. Decision and full table:
+[ADR 0006](adr/0006-puma-cluster-with-shared-limits-in-sqlite.md) (amends ADR 0002).
+
+### Images added (official or publisher images, tag and digest)
+
+| Use | Image |
+|---|---|
+| vhs recorder (publisher image) | `ghcr.io/charmbracelet/vhs:v2.0.1@sha256:fa3ee7d3a83ff04336b62cb9071ba81ad6a8ef3f55942d15b3d3cc40252b961c` |
+| Docker CLI + compose plugin for the recorder | `docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439` |
+| Devcontainer base (same as the runtime) | `ruby:4.0.10-slim@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df` |
+
+### D4 — cluster mode
+
+- `compose.yaml` now runs **4 Puma workers** (`WEB_CONCURRENCY`, overridable) with `mem_limit: 1g`;
+  `WEB_CONCURRENCY=1` is the old single process. The rate-limit windows, in-flight markers and
+  metrics are shared through files (`<db>-state.sqlite3`, prometheus-client's DirectFileStore).
+- Store cost (`bench/state-store.rb` in the image, `measurements/state-store-linux.json`): one hit
+  1.3 µs in memory, 43 µs in the shared SQLite file; 2/4/8 forked processes on one key: 22,300 /
+  19,400 / 19,100 hits/s, the count exact each time.
+- **R1 fixed profile (200 RPS, 3 min), before/after on the same afternoon** (`scripts/docker_bench.py`,
+  `measurements/k6-cluster-linux.json`): one process 200.0/s, p99 215 ms (the 2026-12-17 run on a
+  busier laptop got 106-114/s); **4 workers 200.0/s, p99 50 ms and 26 ms** (two runs), 0 dropped,
+  0 errors; peak 548-587 MiB, idle about 200 MiB.
+- **Ceiling** (where achieved falls behind the target): one process 254-276 RPS (CPU pinned near
+  175 %), two workers about 375, four keep up with 400/s (median 4.5 ms, p99 491 ms) and reach 593/s at
+  a 600/s target (median 348 ms); six serve 600/s with a 5.6 ms median for 200 MiB more (811 MiB).
+- Max RPS with p99 < 250 ms: one process 200/s in the 3-minute run (215 ms) but 998 ms in a 60-second
+  run; four workers 200/s in both 3-minute runs (50 and 26 ms) and 363 ms at 300/s. On this shared
+  laptop the p99 threshold is crossed between 200 and 300 RPS for 4 workers; the median stays at
+  4-5 ms up to 400/s.
+- YJIT on vs off (4 workers, same session): 200/s for 3 min p99 25.8 vs 25.7 ms; 400/s p99 660 vs
+  548 ms; peak 587 vs 511 MiB. No measurable gain, about 70 MiB more; kept on because the sheet asks
+  for it (proposal in STATE.md).
+- Correctness with 4 workers: one token, 150 concurrent `GET /api/v1/orgs` from 50 connections:
+  exactly 120 × 200 and 30 × 429 (the per-user window is shared); 14 sequential logins: 10 answers then
+  429 with `RateLimit` counting down 9..0; `/metrics` sums the workers (12 requests → `12.0`).
+- **Full conformance against the 4-worker test-mode stack: 379/379** (acceptance 63, security 148,
+  webhooks 6, race 5 with 300 clients, contract 51, newman 106; 455 s; `evidence/2026-12-21/conformance-L08.json`);
+  API 594 MiB of 1 GiB after the run, no OOM, no restart.
+- **Stampede with 4 workers** (`scripts/measure_race.py --base ... --workers 4`, client in a container in
+  the API's namespace, `measurements/race-cluster-linux.json`): every round 50 confirmed, 25
+  waitlisted, 225 full, 0 errors, 0 busy, 0 refused; p99 median 1,224 ms (one process on 2026-12-17:
+  4,148 ms).
+- Found and fixed on the way (devlog E023-E028): `/metrics` 500 with workers (`CGI.parse` gone in Ruby
+  4.0: `cgi` gem); yabeda-rails request metrics were never installed under `bin/aforo`; the busy-timeout
+  gauge read 0; `rspec spec/lib` alone failed on lazily drawn routes; the master's state handle was
+  inherited across fork; `bin/aforo` needed bundler before `puma/cli`.
+
+### D5 — devcontainer and vhs
+
+- `.devcontainer/` (Dockerfile on the runtime's pinned base, build tools, user `dev`, gems in the
+  image's bundle path, `--memory=2g`). Verified with the Dev Containers CLI 0.93.0 (`@devcontainers/cli`,
+  installed with npm in a scratch folder): `devcontainer build` 240 s (image 849 MB), `devcontainer up` 123 s including
+  `bundle install` and `zeitwerk:check`; inside it `ruby 4.0.10 +PRISM [x86_64-linux]`, full RSpec
+  50/50 with 97.18 % lines, RuboCop 0 offenses. Container and images removed afterwards.
+- `docs/img/compose-up.gif`: `vhs` 2.0.1 recording of `docker compose up -d --wait` and `docker compose
+  ps` (production-like stack, 4 workers, healthy in 5.0 s), made by `scripts/vhs/compose-up.tape` in
+  the image from `scripts/vhs/Dockerfile`. The recorder talks to Docker Desktop through the socket;
+  the checkout is mounted at its Docker Desktop host path (`/run/desktop/mnt/host/c/...`) so compose's
+  secret files resolve for the engine:
+  `docker run --rm --memory 2g -v //var/run/docker.sock:/var/run/docker.sock -v "<repo>:/run/desktop/mnt/host/c/<repo path>" -w <same> aforo-l08-vhs:local scripts/vhs/compose-up.tape`.
+  The tape tears the stack down off camera.
+
 ## Teardown
 
 `docker compose -f compose.yaml -f compose.test.yaml -f compose.backup.yaml down -v`, image

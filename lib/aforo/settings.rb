@@ -34,11 +34,17 @@ module Aforo
       @webhook_key = env_or_file(env, "AFORO_WEBHOOK_SECRET_KEY")
       @trusted_proxies = env["AFORO_TRUSTED_PROXIES"].to_s.split(",").map(&:strip).reject(&:empty?).map { |p| self.class.normalize_ip(p) }.to_set
       @otlp_endpoint = env["OTEL_EXPORTER_OTLP_ENDPOINT"].presence
+      # Puma workers (cluster mode, Linux only; ADR 0006). More than one needs the shared store;
+      # AFORO_SHARED_STATE=sqlite forces it with one process (specs, Windows).
+      @workers = Integer(env["WEB_CONCURRENCY"].presence || 0, exception: false) || 0
+      @shared_state = @workers > 1 || env["AFORO_SHARED_STATE"].to_s.downcase == "sqlite"
       harden!
     end
 
     def test_mode? = @test_mode
     def test_bind_any? = @test_bind_any
+    def workers = @workers
+    def shared_state? = @shared_state
 
     # The client address: X-Forwarded-For is honoured only from a trusted proxy, walked right to left.
     def client_address(remote_addr, forwarded_for)
@@ -58,6 +64,8 @@ module Aforo
     def signing_key = webhook_key.present? ? OpenSSL::Digest::SHA256.digest("aforo-signer-v1:#{webhook_key}") : nil
 
     def queue_db_path = db_path.sub(/(\.sqlite3)?\z/, "-queue.sqlite3")
+    # The rate-limit windows and in-flight markers shared by Puma workers (ADR 0006); ephemeral.
+    def state_db_path = db_path.sub(/(\.sqlite3)?\z/, "-state.sqlite3")
     def cache_db_path = db_path.sub(/(\.sqlite3)?\z/, "-cache.sqlite3")
 
     # Canonical text of an address (IPv4-mapped IPv6 as IPv4).
@@ -91,16 +99,17 @@ module Aforo
     end
   end
 
-  # Fixed windows (60 s; 600 s for invite) that start at the first hit and use real elapsed time (spec §3.5), one
-  # per (policy, subject), in process memory (one Puma process: ADR 0002). Expired windows are swept
-  # at most once a minute, and IPv6 clients are limited per /64.
+  # Fixed windows (60 s; 600 s for invite) that start at the first hit and use real elapsed time
+  # (spec §3.5), one per (policy, subject); IPv6 clients are limited per /64. The counting lives in
+  # a SharedState store: process memory with one Puma process, a shared SQLite file with Puma's
+  # cluster mode (ADR 0006, amending ADR 0002), so a user's 120/min stays 120 whatever the workers.
   class RateLimiter
     Decision = Data.define(:allowed, :headers)
 
-    def initialize
-      @windows = {}
-      @lock = Mutex.new
-      @last_sweep = mono
+    attr_reader :store
+
+    def initialize(store = SharedState::MemoryStore.new)
+      @store = store
     end
 
     def self.subject(ip)
@@ -114,16 +123,8 @@ module Aforo
 
     def hit(policy, subject, quota, window = 60)
       now = mono
-      key = "#{policy}:#{subject}"
-      start, used, allowed = @lock.synchronize do
-        sweep(now)
-        start, used = @windows.fetch(key, [ now, 0, window ])
-        start, used = now, 0 if now - start >= window
-        allowed = used < quota
-        used += 1 if allowed
-        @windows[key] = [ start, used, window ]
-        [ start, used, allowed ]
-      end
+      start, used = store.hit("#{policy}:#{subject}", now, quota, window)
+      allowed = used <= quota
       reset = [ 1, (window - (now - start)).ceil ].max
       headers = {
         "RateLimit-Policy" => "\"#{policy}\";q=#{quota};w=#{window}",
@@ -133,17 +134,11 @@ module Aforo
       Decision.new(allowed, headers)
     end
 
-    def clear = @lock.synchronize { @windows.clear }
-    def size = @windows.size
+    def clear = store.clear
+    def size = store.size
 
     private
 
     def mono = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-
-    def sweep(now)
-      return if now - @last_sweep < 60
-      @last_sweep = now
-      @windows.delete_if { |_, (start, _, window)| now - start >= window } # each entry keeps its own window (invite: 600 s)
-    end
   end
 end

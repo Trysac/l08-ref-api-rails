@@ -11,8 +11,13 @@ services:
   api:
     build: .
     image: aforo-l08-api:local
-    mem_limit: 768m
+    mem_limit: ${AFORO_MEM_LIMIT:-1g}
     environment:
+      # Puma workers (ADR 0006: 4 measured best on this laptop; more than one shares the rate-limit
+      # windows, in-flight markers and metrics through files). 1 = one process, as before.
+      # mem_limit 1g: 4 workers peaked at 606 MiB at 600 RPS, plus room for 12 argon2 hashes (19 MiB each).
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
+      RUBY_YJIT_ENABLE: ${RUBY_YJIT_ENABLE:-1}
       AFORO_WEBHOOK_SECRET_KEY_FILE: /run/secrets/webhook_key
       AFORO_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_key
       RAILS_LOG_LEVEL: warn

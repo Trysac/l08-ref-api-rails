@@ -133,12 +133,14 @@ def main() -> int:
     parser.add_argument("--events", type=int, default=1, help="spread the clients over this many events")
     parser.add_argument("--out", default="race.json")
     parser.add_argument("--base", help="an already running test-mode API (docker phase D4), e.g. http://127.0.0.1:80")
+    parser.add_argument("--workers", type=int, default=1, help="Puma workers of the --base stack, for the record (ADR 0006)")
     args = parser.parse_args()
     if args.base:
         global BASE
         BASE = args.base.rstrip("/")
         rounds = [one_round(args.clients, args.capacity, args.events) for _ in range(args.rounds)]
-        return report(args, rounds, "SQLite in the Linux image (Docker, YJIT), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads behind Thruster, one process")
+        procs = "one process" if args.workers <= 1 else f"{args.workers} workers (cluster mode, shared rate-limit file)"
+        return report(args, rounds, f"SQLite in the Linux image (Docker, YJIT), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads behind Thruster, {procs}")
     db = ROOT / "reports" / "race.sqlite3"
     for suffix in ("", "-wal", "-shm"):
         Path(f"{db}{suffix}").unlink(missing_ok=True)

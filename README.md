@@ -16,8 +16,8 @@ A booking API for events with limited seats (talks, workshops, rooms) that never
 does not have. It implements the shared [Aforo contract 2.0.0](https://github.com/Trysac/r1-aforo-spec)
 (OpenAPI 3.1, 45 operations) on Rails 8.1 and is graded by the family's black-box conformance
 suite. This is the R1 twin of **one person, zero infrastructure**: SQLite is the production
-database, Solid Queue runs the webhooks inside Puma, and the whole service is one process and two
-SQLite files. It is the honest answer to "when do I not need PostgreSQL?", with the 300-client
+database, Solid Queue runs the webhooks inside Puma, and the whole service is one container and a
+volume of SQLite files (one Puma process on Windows; four workers in the Linux image, ADR 0006). It is the honest answer to "when do I not need PostgreSQL?", with the 300-client
 stampede as the test.
 
 ## Results
@@ -105,6 +105,7 @@ flowchart LR
 | [0003](docs/adr/0003-solid-queue-instead-of-redis-and-sidekiq.md) | Solid Queue in Puma instead of Redis and Sidekiq; no Solid Cache |
 | [0004](docs/adr/0004-committee-the-spec-validates-every-test.md) | Committee: the contract validates the tests |
 | [0005](docs/adr/0005-toolchain-tests-and-operations.md) | Toolchain, test stack and operations defaults |
+| [0006](docs/adr/0006-puma-cluster-with-shared-limits-in-sqlite.md) | Puma cluster mode (4 workers) with the rate-limit windows in a shared SQLite file (amends 0002) |
 
 ## How it was built
 
@@ -117,8 +118,10 @@ owner reviews the ADRs marked `revisable-por-miguel`.
 
 ## Limitations
 
-- One process: Puma's cluster mode needs `fork`, which Windows lacks. On Linux, more workers would
-  still serialize writes on SQLite, which is the point this twin measures.
+- One process on Windows: Puma's cluster mode needs `fork`. The Linux image runs 4 workers
+  (`WEB_CONCURRENCY`, ADR 0006) with the rate-limit windows, in-flight markers and metrics shared
+  through files; writes still serialize on SQLite, which is the point this twin measures. Only one
+  machine: the shared state file is local, so a second host would need a networked store.
 - On this Windows client edition the listen backlog is capped at about 200, so a burst of 300
   simultaneous connects can see a few refused connections before Puma accepts them; the benchmark
   reports them apart (ADR 0001). The image, Linux numbers with YJIT and ZAP are the docker phase

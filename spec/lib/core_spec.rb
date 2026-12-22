@@ -3,6 +3,14 @@ require "rails_helper"
 RSpec.describe "Aforo core" do
   let(:now) { Time.utc(2027, 3, 1, 12) }
 
+  def state_file(name)
+    path = Rails.root.join("tmp", "state-spec-#{name}-#{Process.pid}.sqlite3").to_s
+    Aforo::SharedState::SqliteStore.wipe(path)
+    path
+  end
+
+  def settings(env) = Aforo::Settings.new(env)
+
   describe Aforo::Rules do
     it "decides confirmed, waitlisted or full at the boundaries" do
       expect(described_class.decide(10, false, 8, 0, 2)).to eq("confirmed")
@@ -199,8 +207,6 @@ RSpec.describe "Aforo core" do
   end
 
   describe Aforo::Settings do
-    def settings(env) = described_class.new(env)
-
     it "hardens outside test mode" do
       expect { settings({}) }.to raise_error(ArgumentError, /AFORO_WEBHOOK_SECRET_KEY/)
       expect { settings("AFORO_WEBHOOK_SECRET_KEY" => "k" * 32) }.to raise_error(ArgumentError, /JWT/)
@@ -244,15 +250,87 @@ RSpec.describe "Aforo core" do
     end
 
     it "keeps a 600-second window through the once-a-minute sweep (spec 2.0, invite)" do
-      limiter = Aforo::RateLimiter.new
-      clock = 1000.0
-      allow(limiter).to receive(:mono) { clock }
-      limiter.instance_variable_set(:@last_sweep, clock)
-      expect(limiter.hit("invite", "u", 1, 600).allowed).to be(true)
-      clock += 120 # the sweep runs; the invite window is still open
-      expect(limiter.hit("invite", "u", 1, 600).allowed).to be(false)
-      clock += 600
-      expect(limiter.hit("invite", "u", 1, 600).allowed).to be(true)
+      [ Aforo::SharedState::MemoryStore.new, Aforo::SharedState::SqliteStore.new(state_file("invite")) ].each do |store|
+        limiter = Aforo::RateLimiter.new(store)
+        clock = 1000.0
+        allow(limiter).to receive(:mono) { clock }
+        expect(limiter.hit("invite", "u", 1, 600).allowed).to be(true)
+        clock += 120 # the sweep runs; the invite window is still open
+        expect(limiter.hit("invite", "u", 1, 600).allowed).to be(false)
+        expect(limiter.hit("login", "u", 1).allowed).to be(true) # a 60 s window swept and started again
+        clock += 600
+        expect(limiter.hit("invite", "u", 1, 600).allowed).to be(true)
+      end
+    end
+  end
+
+  describe Aforo::SharedState do
+    it "shares one window and one in-flight marker between workers (ADR 0006)" do
+      path = state_file("share")
+      worker_a = Aforo::RateLimiter.new(Aforo::SharedState::SqliteStore.new(path))
+      worker_b = Aforo::RateLimiter.new(Aforo::SharedState::SqliteStore.new(path))
+      first = worker_a.hit("user", "u1", 3)
+      expect(first.headers["RateLimit"]).to match(/"user";r=2;t=\d+/)
+      expect(worker_b.hit("user", "u1", 3).headers["RateLimit"]).to start_with("\"user\";r=1;")
+      expect(worker_a.hit("user", "u1", 3).allowed).to be(true)
+      refused = worker_b.hit("user", "u1", 3)
+      expect(refused.allowed).to be(false)
+      expect(refused.headers["RateLimit"]).to start_with("\"user\";r=0;")
+      expect(refused.headers["Retry-After"]).to be_present
+      expect(worker_a.hit("user", "u2", 3).allowed).to be(true)
+      expect(worker_a.size).to eq(2)
+
+      a = Aforo::SharedState::SqliteStore.new(path)
+      b = Aforo::SharedState::SqliteStore.new(path)
+      expect(a.claim("u1:k", 10.0)).to be(true)
+      expect(b.claim("u1:k", 11.0)).to be(false)
+      b.release("u1:k")
+      expect(b.claim("u1:k", 12.0)).to be(true)
+      expect(a.claim("u1:k", 12.0 + Aforo::SharedState::STALE_CLAIM_SECONDS)).to be(true) # a dead worker's marker expires
+      a.clear
+      expect(b.size).to eq(0)
+      expect(b.claim("u1:k", 13.0)).to be(true)
+      a.close
+      expect(a.claim("u1:k", 14.0)).to be(false) # reopens on the next use
+      [ a, b ].each(&:close)
+    end
+
+    it "counts exactly under concurrent hits from several connections" do
+      path = state_file("race")
+      stores = Array.new(4) { Aforo::SharedState::SqliteStore.new(path) }
+      results = Array.new(8) { |i| Thread.new { Array.new(25) { stores[i % 4].hit("ip:x", 1.0, 120, 60).last } } }.flat_map(&:value)
+      expect(results.sort).to eq((1..120).to_a + [ 121 ] * 80)
+    end
+
+    it "sums a counter over the per-process metric files that Puma workers write" do
+      dir = Rails.root.join("tmp", "metrics-spec-#{Process.pid}").to_s
+      FileUtils.rm_rf(dir)
+      FileUtils.mkdir_p(dir)
+      previous = Prometheus::Client.config.data_store
+      Prometheus::Client.config.data_store = Prometheus::Client::DataStores::DirectFileStore.new(dir: dir)
+      counter = Prometheus::Client::Counter.new(:spec_total, docstring: "spec", labels: [ :outcome ])
+      2.times { counter.increment(labels: { outcome: "confirmed" }) }
+      expect(counter.values).to eq({ { outcome: "confirmed" } => 2.0 }) # read back through CGI.parse
+    ensure
+      Prometheus::Client.config.data_store = previous
+      FileUtils.rm_rf(dir)
+    end
+
+    it "keeps the memory store's claims and picks the store from the settings" do
+      store = Aforo::SharedState::MemoryStore.new
+      expect(store.claim("k", 1.0)).to be(true)
+      expect(store.claim("k", 2.0)).to be(false)
+      store.release("k")
+      expect(store.claim("k", 3.0)).to be(true)
+      expect(store.close).to be_nil
+      expect(described_class.build(settings("AFORO_TEST_MODE" => "1"))).to be_a(Aforo::SharedState::MemoryStore)
+      clustered = settings("AFORO_TEST_MODE" => "1", "WEB_CONCURRENCY" => "4", "AFORO_DB_URL" => "/data/a.sqlite3")
+      expect(clustered.workers).to eq(4)
+      expect(described_class.build(clustered)).to be_a(Aforo::SharedState::SqliteStore)
+      expect(clustered.state_db_path).to eq("/data/a-state.sqlite3")
+      expect(settings("AFORO_TEST_MODE" => "1", "AFORO_SHARED_STATE" => "sqlite").shared_state?).to be(true)
+      expect(Aforo::Metrics.multi_process_dir({ "WEB_CONCURRENCY" => "1" })).to be_nil
+      expect(Aforo::Metrics.multi_process_dir({ "WEB_CONCURRENCY" => "3", "AFORO_METRICS_DIR" => "/m" })).to eq("/m")
     end
   end
 
