@@ -162,3 +162,8 @@
 - 11:23-11:36 Final image rebuilt from be6cbc6 (YJIT off by default), FIFO lock before compose up:
   YJIT confirmed off in the container; 379/379 and the stampede exact in 5 rounds (p99 median
   1,025 ms). measure_race.py no longer claims YJIT for every Docker run.
+
+## 2026-12-22 · `make ci` on Ubuntu 24.04
+
+- Clean clone of 4984eb3 (WSL2, Ruby 4.0.10): `make setup && make ci` green, 329 tests, 0 failed, 0 skipped.
+- Fixed: `.githooks/pre-push` was mode 100644 (committed from Windows), so git ignored the gate on Linux.
