@@ -278,6 +278,16 @@ no image build overlapping, ACPI zone 82-89 C: YJIT on p99 33.4 / 29.5 ms, peak 
 p99 25.4 / 24.1 ms, peak 518 / 516 MiB; all 200.0/s, 0 dropped, 0 errors. YJIT does not pay here: off by
 default from now on (ADR 0006 amendment).
 
+### Final image with YJIT off (be6cbc6, 11:28-11:36)
+
+Image `sha256:083b70ba6c1d…` (455 MB) built under the build lock from be6cbc6 (not during a timed
+run); FIFO lock taken before `compose up`; zone 88 C. Inside the container `RUBY_YJIT_ENABLE=0` (PID 1,
+inherited by Puma) and `RubyVM::YJIT.enabled?` false. **Full conformance 379/379** (acceptance 63,
+security 148, webhooks 6, race 5 with 300 clients, contract 51, newman 106; 446 s;
+`evidence/2026-12-22/conformance-L08.json`); API 572 MiB of 1 GiB after it, no OOM, no restart.
+**Stampede, 5 rounds:** 50/25/225 every round, 0 errors, 0 busy, 0 refused; p99 per round 1,025 / 813 /
+830 / 1,129 / 1,143 ms, median 1,025 ms (`measurements/race-cluster-alpine-final-noyjit-linux.json`).
+
 ### D5 regression on alpine
 
 `python scripts/docker_litestream.py` (compose + backup overlay): restore **74 ms**, every table

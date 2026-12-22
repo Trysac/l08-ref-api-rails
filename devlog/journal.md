@@ -159,3 +159,6 @@
 - 10:40-10:53 YJIT on/off on the final image (gestor request), R1 ×2 interleaved under the FIFO lock,
   build lock watched (no overlap), zone 82-89 C: p99 on 33.4/29.5 ms, off 25.4/24.1 ms; peak on
   566/534 MiB, off 518/516 MiB. Decision amended: YJIT off by default (ADR 0006 amendment).
+- 11:23-11:36 Final image rebuilt from be6cbc6 (YJIT off by default), FIFO lock before compose up:
+  YJIT confirmed off in the container; 379/379 and the stampede exact in 5 rounds (p99 median
+  1,025 ms). measure_race.py no longer claims YJIT for every Docker run.

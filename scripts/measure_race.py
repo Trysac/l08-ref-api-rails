@@ -140,7 +140,7 @@ def main() -> int:
         BASE = args.base.rstrip("/")
         rounds = [one_round(args.clients, args.capacity, args.events) for _ in range(args.rounds)]
         procs = "one process" if args.workers <= 1 else f"{args.workers} workers (cluster mode, shared rate-limit file)"
-        return report(args, rounds, f"SQLite in the Linux image (Docker, YJIT), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads behind Thruster, {procs}")
+        return report(args, rounds, f"SQLite in the Linux image (Docker; YJIT as the stack sets it), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads behind Thruster, {procs}")
     db = ROOT / "reports" / "race.sqlite3"
     for suffix in ("", "-wal", "-shm"):
         Path(f"{db}{suffix}").unlink(missing_ok=True)
