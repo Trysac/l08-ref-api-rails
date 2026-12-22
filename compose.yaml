@@ -18,7 +18,8 @@ services:
       # windows, in-flight markers and metrics through files). 1 = one process, as before.
       # mem_limit 1g: 4 workers peaked at 606 MiB at 600 RPS, plus room for 12 argon2 hashes (19 MiB each).
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
-      RUBY_YJIT_ENABLE: ${RUBY_YJIT_ENABLE:-1}
+      # YJIT off by default (ADR 0006 amendment, 2026-12-22: no p99 gain at R1, +33 MiB peak); 1 turns it on.
+      RUBY_YJIT_ENABLE: ${RUBY_YJIT_ENABLE:-0}
       AFORO_WEBHOOK_SECRET_KEY_FILE: /run/secrets/webhook_key
       AFORO_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_key
       RAILS_LOG_LEVEL: warn

@@ -97,10 +97,11 @@ ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 # Start server via Thruster by default, this can be overwritten at runtime
 EXPOSE 80
 # One container, one volume (sheet section 1): Thruster in front, Puma with Solid Queue inside,
-# the SQLite files under /rails/storage. YJIT is on in the Linux image (the Windows dev Ruby has none).
+# the SQLite files under /rails/storage. YJIT is built in but off by default: on the final image it
+# gave no p99 gain at R1 and cost about 33 MiB at peak (ADR 0006, amendment of 2026-12-22).
 # Thruster forwards from loopback: trust it for X-Forwarded-For, or every client is 127.0.0.1 (review S3).
 # Puma listens on loopback only: Thruster on port 80 is the one listener the network sees.
-ENV RUBY_YJIT_ENABLE="1" AFORO_ADDR="127.0.0.1" AFORO_PORT="3000" TARGET_PORT="3000" HTTP_PORT="80" \
+ENV RUBY_YJIT_ENABLE="0" AFORO_ADDR="127.0.0.1" AFORO_PORT="3000" TARGET_PORT="3000" HTTP_PORT="80" \
     AFORO_DB_URL="/rails/storage/aforo.sqlite3" AFORO_TRUSTED_PROXIES="127.0.0.1"
 VOLUME ["/rails/storage"]
 # compose.yaml sets the same probe with its own timing; BusyBox wget fails on any status but 2xx.

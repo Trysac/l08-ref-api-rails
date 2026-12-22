@@ -47,7 +47,8 @@ verificado en el adaptador), así que toma el cerrojo de escritura desde su prim
 hay actualizaciones perdidas, ni bucle de reintentos, ni `storage-busy`. La cola de latencia es la
 fila de escrituras: la corrida repartida es más lenta porque las 300 peticiones escriben una
 reserva, mientras que 225 de las de la estampida son rechazos baratos. Ruby 4.0 corre sin YJIT en
-Windows; la imagen Linux lo activa.
+Windows; la imagen Linux lo incluye pero lo deja apagado (`RUBY_YJIT_ENABLE=1` lo activa; ADR 0006:
+sin mejora medida de p99 en el perfil R1).
 
 ### Operación, medida
 

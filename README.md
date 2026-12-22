@@ -45,7 +45,8 @@ Every booking is one `BEGIN IMMEDIATE` transaction (Rails 8.1's default for SQLi
 the adapter), so it holds the write lock from its first statement: no lost update, no retry
 loop, no `storage-busy`. The tail is the write queue: the spread run is slower because all 300
 requests write a booking, while 225 of the stampede's are cheap refusals. Ruby 4.0 runs without
-YJIT on Windows; the Linux image enables it.
+YJIT on Windows; the Linux image ships it but leaves it off (`RUBY_YJIT_ENABLE=1` turns it on;
+ADR 0006: no p99 gain measured at the R1 profile).
 
 ### Operations, measured
 

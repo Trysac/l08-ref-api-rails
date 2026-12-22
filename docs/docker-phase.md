@@ -261,6 +261,23 @@ Final image (`aforo-l08-api:local` built from this commit's Dockerfile, 455 MB):
 vuln, secret and misconfig scanners: **0** (after E039: gem-shipped Dockerfile templates removed).
 Compose stack healthy through the image's own wget probe; `/readyz` 200.
 
+### Final image: full conformance and stampede (gestor check, 2026-12-22 09:52-10:01)
+
+Image `aforo-l08-api:local` (`sha256:c1d3c93efcff…`, 455 MB) rebuilt under the build lock from the
+committed tree at 740b9d8, 4-worker test-mode stack, under the FIFO conformance lock (after the
+07:40 reboot, E041): **379/379** (acceptance 63, security 148, webhooks 6, race 5 with 300 clients,
+contract 51, newman 106; 509 s; `evidence/2026-12-22/conformance-L08.json`); API 613 MiB of 1 GiB
+after it, running, no OOM, no restart. Stampede, 5 rounds: 50/25/225 in every round, 0 errors,
+0 busy, 0 refused; p99 per round 1,126 / 1,115 / 1,153 / 1,277 / 1,000 ms, median 1,126 ms
+(`measurements/race-cluster-alpine-final-linux.json`).
+
+### YJIT on vs off on the final image (gestor request)
+
+R1 profile, 200 RPS × 3 min, 4 workers, interleaved on/off/on/off under the FIFO lock (10:40-10:53),
+no image build overlapping, ACPI zone 82-89 C: YJIT on p99 33.4 / 29.5 ms, peak 566 / 534 MiB; off
+p99 25.4 / 24.1 ms, peak 518 / 516 MiB; all 200.0/s, 0 dropped, 0 errors. YJIT does not pay here: off by
+default from now on (ADR 0006 amendment).
+
 ### D5 regression on alpine
 
 `python scripts/docker_litestream.py` (compose + backup overlay): restore **74 ms**, every table

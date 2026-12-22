@@ -62,7 +62,8 @@ Option 4, with 4 workers in `compose.yaml`.
 - Metrics: with workers, prometheus-client's `DirectFileStore` (one file per process, summed on
   scrape; the two gauges use `most_recent`). It needs `CGI.parse`, which Ruby 4.0 no longer ships,
   hence the `cgi` gem.
-- Worker count **4**, `mem_limit` **1g** (see the figures). `RUBY_YJIT_ENABLE` stays 1.
+- Worker count **4**, `mem_limit` **1g** (see the figures). `RUBY_YJIT_ENABLE` stays 1 (amended
+  2026-12-22: 0, see "YJIT amendment" below).
 
 ## Measured figures (Linux, Docker Desktop on the shared 16-vCPU laptop, 2026-12-21)
 
@@ -99,6 +100,25 @@ default for production images, the sheet asks for it, the on/off comparison was 
 laptop shared with other stacks (a difference inside the noise, not a measured loss), and its cost
 (about 70 MiB at peak) fits the 1 GiB limit (wave 3 alpine image: peak 534 MiB in the R1 run,
 652 MiB in the login storm). Revisit on a quiet machine if memory becomes the constraint.
+
+**YJIT amendment (2026-12-22, supersedes the "stays on" line above).** Accepted (decision delegated
+by Miguel, 2026-12-22; the gestor asked to keep YJIT only if it pays): YJIT is **off** by default
+(`RUBY_YJIT_ENABLE=0` in the image and in compose; set 1 to turn it on). Measured on the final alpine
+image (`c1d3c93efcff`), 4 workers, R1 profile 200 RPS for 3 min, interleaved on/off/on/off under the
+FIFO lock, no image build overlapping (build lock watched), ACPI zone 82-89 C, 19.4-20.1 GB free RAM
+(`measurements/k6-cluster-linux.json`, runs `w4-r1-final-*`):
+
+| Run | YJIT | Achieved | p50 | p95 | p99 | writes p99 | Idle | Peak RSS |
+|---|---|---|---|---|---|---|---|---|
+| 1 | on | 200.0/s | 4.1 ms | 10.1 ms | 33.4 ms | 118 ms | 217 MiB | 566 MiB |
+| 1 | off | 200.0/s | 4.1 ms | 10.0 ms | 25.4 ms | 111 ms | 189 MiB | 518 MiB |
+| 2 | on | 200.0/s | 4.2 ms | 10.4 ms | 29.5 ms | 103 ms | 194 MiB | 534 MiB |
+| 2 | off | 200.0/s | 4.1 ms | 10.0 ms | 24.1 ms | 79 ms | 190 MiB | 516 MiB |
+
+No run dropped an iteration or failed a request. YJIT gave no p99 gain (29.5-33.4 ms on, 24.1-25.4 ms
+off) and raised peak RSS by about 33 MiB on average (550 vs 517 MiB). It does not pay at this load, so
+it is off. Revisit when the profile becomes CPU-bound in Ruby code (the request is mostly SQLite and
+I/O), or with a Ruby release whose YJIT changes the result.
 
 Why 4: one process tops out at 254-276 RPS whatever the target (one GVL; CPU pinned near 175 %),
 two at about 375; four keep up with 400/s with a 4.5 ms median and are just short of saturating at

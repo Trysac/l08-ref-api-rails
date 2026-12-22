@@ -150,3 +150,12 @@
   the alpine base; no global argon2 cap; CORP `same-origin`.
 - Learned: scan every severity and every scanner from the start (wave 2's High/Critical scope hid
   four fs misconfigurations); a lock loop that polls every 15 s loses to faster pollers.
+- 07:15-07:40 Final-image check requested by the gestor: image rebuilt from 740b9d8 (cached layers,
+  `c1d3c93efcff`, 455 MB), test stack up, waiting in the FIFO conformance queue.
+- 07:40 Unclean laptop reboot (Kernel-Power 41, the whole machine; BRIEF 09:55 addendum) before the
+  conformance run started; Docker back at about 09:50. Resumed: `git fsck` clean, working tree clean
+  (origin/main = HEAD = 740b9d8), the dead `aforo-l08-api-1` (exit 255) removed with compose down -v;
+  the image survived and is reused. Nothing was lost (wave 3 had been pushed at 07:07).
+- 10:40-10:53 YJIT on/off on the final image (gestor request), R1 ×2 interleaved under the FIFO lock,
+  build lock watched (no overlap), zone 82-89 C: p99 on 33.4/29.5 ms, off 25.4/24.1 ms; peak on
+  566/534 MiB, off 518/516 MiB. Decision amended: YJIT off by default (ADR 0006 amendment).

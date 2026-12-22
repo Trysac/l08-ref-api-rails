@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- YJIT is off by default in the image and compose (`RUBY_YJIT_ENABLE=0`): no p99 gain at the R1
+  profile and about 33 MiB more at peak (ADR 0006 amendment). `RUBY_YJIT_ENABLE=1` turns it on.
+
 ### Added
 
 - SIGTERM drain (`Aforo::Drain`, `AFORO_DRAIN_SECONDS`, 5 in `compose.yaml`): `/readyz` answers 503

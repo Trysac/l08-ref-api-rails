@@ -22,7 +22,7 @@ has not fixed. None of these packages is used by the service: they come with the
 - No regression: full conformance 379/379, the 300-client stampede exact, the R1 profile (200 RPS
   for 3 min) with 4 Puma workers, memory under the 1 GiB limit.
 - The native gems must work: argon2 (compiled, FFI), sqlite3 (precompiled), ffi, nokogiri,
-  google-protobuf, prism (precompiled), puma, nio4r, bootsnap, json (compiled); YJIT must stay on.
+  google-protobuf, prism (precompiled), puma, nio4r, bootsnap, json (compiled); YJIT must stay available (it is off by default since the ADR 0006 amendment).
 
 ## Considered options
 
