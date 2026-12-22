@@ -4,6 +4,13 @@ require "rails_helper"
 RSpec.describe "Aforo API flows", type: :request do
   let(:org) { Seed::ORG }
 
+  it "answers /readyz 503 draining once shutdown has begun (SIGTERM, Aforo::Drain)" do
+    allow(Aforo::App.instance).to receive(:draining?).and_return(true)
+    expect(call(:get, "/readyz").status).to eq(503)
+    expect(body_json).to eq({ "status" => "down", "checks" => { "shutdown" => "draining" } })
+    expect(call(:get, "/healthz").status).to eq(200) # still serving everything else
+  end
+
   it "serves operations endpoints and answers pipeline errors with problems" do
     expect(call(:get, "/healthz").status).to eq(200)
     expect(call(:get, "/readyz").status).to eq(200)
@@ -25,6 +32,7 @@ RSpec.describe "Aforo API flows", type: :request do
     expect(response.media_type).to eq("application/problem+json")
     expect(response.headers["X-Request-Id"]).to be_present
     expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
+    expect(response.headers["Cross-Origin-Resource-Policy"]).to eq("same-origin")
 
     expect(call(:post, "/api/v1/auth/login", raw: "x" * (70 * 1024)).status).to eq(413)
     call(:get, "/api/v1/me")

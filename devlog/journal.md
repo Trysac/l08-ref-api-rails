@@ -131,3 +131,22 @@
   new Debian advisories on base packages). Trivy fs on the tracked files: 0 after E030 (the vhs
   recorder now runs as uid 1000). ZAP on the 4-worker production-like stack: 0 High, 0 Medium,
   1 Low type (CORP, 5 instances), as on 12-17. The GIF was re-recorded with the non-root recorder.
+
+## 2026-12-22 — wave 3: every vulnerability fixed, decisions delegated by Miguel
+
+- 01:30 Started wave 3. `App#drain!` wired to SIGTERM (`Aforo::Drain`, E038), CORP header (E037),
+  specs (56/56, 97.15 % lines). bundler-audit and osv-scanner on `Gemfile.lock`: 0.
+- 01:35-02:00 Slim image (refreshed digest) built and scanned: 50 High, 74 Medium, 68 Low, 19 Unknown,
+  no Debian fix; one fixable Low in Ruby's default json gem (E034). First Trivy run hit the 5-minute
+  timeout (E036). Disk rule of 01:55: own Trivy cache volume removed, shared cache under trivy.lock.
+- 02:30-05:05 C: at 21-22 GB (build gate 25 GB) and the shared locks held by other repos (E033): the
+  slim image was removed after its scan (one candidate at a time), the alpine image built at 02:50
+  (0 findings at every severity), and its runtime runs waited for the conformance lock until 05:05.
+- 05:05-05:20 Under the lock, alpine 4-worker stack: 379/379, stampede exact (p99 median 1,014 ms),
+  drain measured (503 from 0.3 s to 5.4 s), R1 200/s p99 25.9 ms (peak 534 MiB), login storm peak
+  652 MiB (no argon2 cap). Then ZAP 0/0/0, Trivy fs 4 → 0 (E035), final image with misconfig 0
+  (E039), Litestream restore 74 ms on alpine (E040). Decision: alpine (ADR 0007).
+- Decisions delegated by Miguel (2026-12-22): ADR 0006 accepted; YJIT kept; Debian Highs removed by
+  the alpine base; no global argon2 cap; CORP `same-origin`.
+- Learned: scan every severity and every scanner from the start (wave 2's High/Critical scope hid
+  four fs misconfigurations); a lock loop that polls every 15 s loses to faster pollers.

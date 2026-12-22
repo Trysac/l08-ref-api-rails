@@ -14,48 +14,48 @@ ARG RUBY_VERSION=4.0.10
 # Litestream v0.5.21 built from its tagged source (commit checked) with go-jose 4.1.6: the
 # published litestream/litestream:0.5.21 binary carries go-jose 4.1.4 (CVE-2026-116587, High).
 # Same flags as upstream's Dockerfile, Go 1.27.5.
-FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS litestream
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS litestream
 ARG LITESTREAM_VERSION=v0.5.21 LITESTREAM_COMMIT=e641bf355a6d0242970f55a5cb60677f890e85a1
-RUN git clone --depth 1 --branch "${LITESTREAM_VERSION}" https://github.com/benbjohnson/litestream.git /src && \
-    cd /src && test "$(git rev-parse HEAD)" = "${LITESTREAM_COMMIT}" && \
+WORKDIR /src
+RUN git clone --depth 1 --branch "${LITESTREAM_VERSION}" https://github.com/benbjohnson/litestream.git . && \
+    test "$(git rev-parse HEAD)" = "${LITESTREAM_COMMIT}" && \
     go get github.com/go-jose/go-jose/v4@v4.1.6 && \
     go build -ldflags "-s -w -X 'main.Version=${LITESTREAM_VERSION}' -extldflags '-static'" \
       -tags osusergo,netgo,sqlite_omit_load_extension -o /usr/local/bin/litestream ./cmd/litestream
 
-FROM docker.io/library/ruby:$RUBY_VERSION-slim@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df AS base
+FROM docker.io/library/ruby:$RUBY_VERSION-alpine3.25@sha256:2683bb75460193a2a7c3bb63189929587a224bcdeeb01247361350a588969208 AS base
 
 # Rails app lives here
 WORKDIR /rails
 
-# Install base packages, with the Debian security updates published since the base image (D1,
-# Trivy). No curl and no sqlite3 CLI: the healthcheck uses bash's /dev/tcp and the sqlite3 gem
-# bundles its own SQLite, so neither ships CVEs the service never uses.
-RUN apt-get update -qq && \
-    apt-get upgrade -y --no-install-recommends && \
-    apt-get install --no-install-recommends -y libjemalloc2 && \
-    ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
-    rm -rf /var/lib/apt/lists /var/cache/apt/archives
+# Alpine since wave 3 (ADR 0007): the Debian slim base kept 50 High with no Debian fix; this one has
+# none. Security updates published since the base image, jemalloc (musl's allocator is slow) and
+# tzdata (TZInfo reads the system zoneinfo for the organisation time zone check). No curl, no bash and
+# no sqlite3 CLI: the healthcheck uses BusyBox wget and the sqlite3 gem bundles its own SQLite.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache jemalloc tzdata
 
 # Set production environment variables and enable jemalloc for reduced memory usage and latency.
 ENV RAILS_ENV="production" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development:test" \
-    LD_PRELOAD="/usr/local/lib/libjemalloc.so"
+    LD_PRELOAD="/usr/lib/libjemalloc.so.2"
 
 # Throw-away build stage to reduce size of final image
 FROM base AS build
 
 # Install packages needed to build gems
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libyaml-dev pkg-config && \
-    rm -rf /var/lib/apt/lists /var/cache/apt/archives
+RUN apk add --no-cache build-base git yaml-dev pkgconf
 
 # Install application gems
 COPY Gemfile Gemfile.lock ./
 
+# Gem-shipped Dockerfile templates (railties' devcontainer generator, rbs's Dockerfile.jruby) are
+# never used in the image and Trivy's misconfig scan flags them (DS-0002, DS-0026): removed (wave 3).
 RUN bundle install && \
     rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
+    find "${BUNDLE_PATH}" \( -name 'Dockerfile*' -o -name '*.dockerfile' \) -type f -delete && \
     # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
     bundle exec bootsnap precompile -j 1 --gemfile
 
@@ -73,15 +73,16 @@ RUN mkdir -p backup && \
     sed -i "s/\r$//g" bin/* && \
     sed -i 's/ruby\.exe$/ruby/' bin/*
 
-
-
-
 # Final stage for app image
 FROM base
 
-# Run and own only the runtime files as a non-root user for security
-RUN groupadd --system --gid 1000 rails && \
-    useradd rails --uid 1000 --gid 1000 --create-home --shell /bin/bash
+# Run and own only the runtime files as a non-root user for security.
+# Ruby's default json gem (2.18.3, CVE-2026-54696, Low, fixed in 2.19.9) is never loaded: the bundle
+# activates json 3.1.0 first. Its files are removed so the image carries no vulnerable copy (wave 3).
+RUN rm -rf /usr/local/lib/ruby/gems/*/specifications/default/json-*.gemspec \
+      /usr/local/lib/ruby/[0-9]*/json.rb /usr/local/lib/ruby/[0-9]*/json /usr/local/lib/ruby/[0-9]*/*-linux*/json && \
+    addgroup -S -g 1000 rails && \
+    adduser -S -D -u 1000 -G rails -h /home/rails -s /bin/sh rails
 USER 1000:1000
 
 # Copy built artifacts: gems, application
@@ -102,4 +103,6 @@ EXPOSE 80
 ENV RUBY_YJIT_ENABLE="1" AFORO_ADDR="127.0.0.1" AFORO_PORT="3000" TARGET_PORT="3000" HTTP_PORT="80" \
     AFORO_DB_URL="/rails/storage/aforo.sqlite3" AFORO_TRUSTED_PROXIES="127.0.0.1"
 VOLUME ["/rails/storage"]
+# compose.yaml sets the same probe with its own timing; BusyBox wget fails on any status but 2xx.
+HEALTHCHECK --interval=10s --timeout=3s --retries=6 CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1/readyz"]
 CMD ["./bin/thrust", "ruby", "./bin/aforo"]

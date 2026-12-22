@@ -1,4 +1,4 @@
-#!/bin/bash -e
+#!/bin/sh -e
 
 # bin/aforo prepares the databases itself before starting Puma.
 # With LITESTREAM_REPLICA_PATH set (docker phase D5), the server runs as Litestream's child, so

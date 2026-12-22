@@ -4,6 +4,12 @@
 
 ### Added
 
+- SIGTERM drain (`Aforo::Drain`, `AFORO_DRAIN_SECONDS`, 5 in `compose.yaml`): `/readyz` answers 503
+  `draining` in every worker before Puma's graceful stop.
+- `Cross-Origin-Resource-Policy: same-origin` on every response (ZAP 90004).
+- `bench/k6-argon2.js` and `scripts/docker_bench.py --argon2` (login storm memory).
+- ADR 0007: the runtime image moves to the official `ruby:4.0.10-alpine3.25` base (Trivy 0 at every
+  severity; the Debian slim base had 50 High without a fix). `Gemfile.lock` adds x86_64-linux-musl.
 - Puma cluster mode on Linux (`WEB_CONCURRENCY`, 4 workers in `compose.yaml`, ADR 0006): the
   rate-limit windows and idempotency in-flight markers move to a shared SQLite file when there is
   more than one worker, and the metrics to per-process files summed on scrape. One process (Windows,

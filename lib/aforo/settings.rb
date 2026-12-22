@@ -38,6 +38,8 @@ module Aforo
       # AFORO_SHARED_STATE=sqlite forces it with one process (specs, Windows).
       @workers = Integer(env["WEB_CONCURRENCY"].presence || 0, exception: false) || 0
       @shared_state = @workers > 1 || env["AFORO_SHARED_STATE"].to_s.downcase == "sqlite"
+      # Seconds between SIGTERM and Puma's graceful stop while /readyz answers "draining" (0..60).
+      @drain_seconds = (Float(env["AFORO_DRAIN_SECONDS"].presence || 0, exception: false) || 0).clamp(0, 60)
       harden!
     end
 
@@ -45,6 +47,7 @@ module Aforo
     def test_bind_any? = @test_bind_any
     def workers = @workers
     def shared_state? = @shared_state
+    def drain_seconds = @drain_seconds
 
     # The client address: X-Forwarded-For is honoured only from a trusted proxy, walked right to left.
     def client_address(remote_addr, forwarded_for)

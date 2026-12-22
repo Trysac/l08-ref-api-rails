@@ -8,6 +8,7 @@ module Aforo
   #   hit(key, now, quota, window) -> [start, used]   used counts up to quota + 1 (over the quota = refused)
   #   claim(key, now) -> true when this caller took the marker
   #   release(key), clear, size
+  #   drain! / draining?: the shutdown flag behind /readyz (one SIGTERM reaches the Puma master only)
   # `now` is CLOCK_MONOTONIC in seconds, which is one clock for every process of the machine.
   module SharedState
     # A claim older than this is a marker left by a worker that died mid-request.
@@ -24,6 +25,7 @@ module Aforo
         @claims = {}
         @lock = Mutex.new
         @last_sweep = nil
+        @draining = false
       end
 
       def hit(key, now, quota, window)
@@ -47,6 +49,9 @@ module Aforo
       end
 
       def release(key) = @lock.synchronize { @claims.delete(key) }
+      # No lock: a boolean store is safe from a signal handler's thread.
+      def drain! = @draining = true
+      def draining? = @draining
       def close = nil
       def clear = @lock.synchronize { @windows.clear && @claims.clear }
       def size = @windows.size
@@ -70,6 +75,7 @@ module Aforo
       SCHEMA = <<~SQL.freeze
         CREATE TABLE IF NOT EXISTS windows (k TEXT PRIMARY KEY, start REAL NOT NULL, used INTEGER NOT NULL, win REAL NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS claims (k TEXT PRIMARY KEY, at REAL NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS flags (k TEXT PRIMARY KEY) WITHOUT ROWID;
       SQL
       # Every SET expression reads the row as it was, so the reset test is the same in both columns.
       HIT = <<~SQL.freeze
@@ -118,6 +124,9 @@ module Aforo
       def close = @lock.synchronize { @db&.close if @pid == Process.pid; @db = nil }
 
       def release(key) = run { |db| db.execute("DELETE FROM claims WHERE k = ?", [ key ]) }
+      # The master writes it on SIGTERM; every worker's /readyz reads it. `clear` keeps it.
+      def drain! = run { |db| db.execute("INSERT OR IGNORE INTO flags (k) VALUES ('draining')") }
+      def draining? = run { |db| !db.get_first_value("SELECT 1 FROM flags WHERE k = 'draining'").nil? }
       def clear = run { |db| db.execute_batch("DELETE FROM windows; DELETE FROM claims;") }
       def size = run { |db| db.get_first_value("SELECT count(*) FROM windows") }
 

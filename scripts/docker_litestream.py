@@ -29,7 +29,7 @@ HALL = "5c5980fc-f034-5033-8192-55b686085fc5"
 TABLES = ["users", "memberships", "events", "bookings", "audit_entries", "idempotency_records", "webhook_deliveries"]
 COMPOSE = ["docker", "compose", "-f", "compose.yaml", "-f", "compose.test.yaml", "-f", "compose.backup.yaml"]
 
-# Runs inside the image (bash, litestream and the sqlite3 gem; the image has no sqlite3 CLI) and
+# Runs inside the image (POSIX sh, litestream and the sqlite3 gem; the image has no sqlite3 CLI) and
 # prints one JSON object.
 DIGEST = (
     'require "bundler/setup"; require "sqlite3"; require "digest"; require "json"; '
@@ -42,13 +42,12 @@ set -e
 cd /rails
 DB=/rails/storage/aforo.sqlite3
 OUT=/tmp/restored.sqlite3
-t0=$(date +%s%N)
-litestream restore -config /rails/deploy/litestream.yml -o "$OUT" "$DB" >/tmp/restore.log 2>&1 || {{ cat /tmp/restore.log >&2; exit 3; }}
-t1=$(date +%s%N)
+# Timed in Ruby: BusyBox date (alpine image, ADR 0007) has no %N.
+ms=$(ruby -e 't = Process.clock_gettime(Process::CLOCK_MONOTONIC); ok = system("litestream", "restore", "-config", "/rails/deploy/litestream.yml", "-o", ARGV[0], ARGV[1], out: "/tmp/restore.log", err: [:child, :out]); exit 3 unless ok; print(((Process.clock_gettime(Process::CLOCK_MONOTONIC) - t) * 1000).round)' "$OUT" "$DB") || {{ cat /tmp/restore.log >&2; exit 3; }}
 orig=$(ruby -e '{DIGEST}' "$DB" {",".join(TABLES)})
 rest=$(ruby -e '{DIGEST}' "$OUT" {",".join(TABLES)})
 printf '{{"restoreMs":%d,"original":%s,"restored":%s,"dataFilesKB":%d,"replicaKB":%d}}\n' \
-  $(( (t1 - t0) / 1000000 )) "$orig" "$rest" "$(du -sk /rails/storage | cut -f1)" "$(du -sk /rails/backup | cut -f1)"
+  "$ms" "$orig" "$rest" "$(du -sk /rails/storage | cut -f1)" "$(du -sk /rails/backup | cut -f1)"
 """
 
 
@@ -82,7 +81,7 @@ def main() -> int:
                  if call("POST", f"/api/v1/orgs/{ORG}/events/{events[i % 10]}/bookings", u["accessToken"], {"seats": 1}, key=True)[0] == 201)
     time.sleep(2)
     subprocess.run([*compose, "stop", "api"], cwd=ROOT, check=True, capture_output=True)
-    probe = subprocess.run([*compose, "run", "--rm", "--no-deps", "--entrypoint", "bash", "api", "-c", PROBE],
+    probe = subprocess.run([*compose, "run", "--rm", "--no-deps", "--entrypoint", "sh", "api", "-c", PROBE],
                            cwd=ROOT, capture_output=True, text=True, check=False)
     if probe.returncode != 0:
         print(probe.stdout[-2000:], probe.stderr[-2000:], file=sys.stderr)

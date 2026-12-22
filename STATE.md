@@ -1,6 +1,6 @@
 # Aforo API Ruby on Rails — state
 
-Last update: 2026-12-21 (wave 2: Puma cluster with 4 workers and shared rate-limit state, ADR 0006; devcontainer and vhs done; earlier: docker phase D1-D5 run: conformance 379/379 on the image, ZAP 0 High, bench, Litestream; closure v1.1.1; contract 2.0.0, full conformance 379/379; ruby gates and fast conformance green on the closure checkout (in a Linux container); repo is PUBLIC)
+Last update: 2026-12-22 (wave 3: runtime image on the official ruby alpine base, 0 findings at every severity in the image, the tracked files and the lockfile, ZAP 0 High/Medium/Low (ADR 0007); SIGTERM drain on /readyz; ADR 0006 and YJIT accepted (decisions delegated by Miguel); earlier wave 2: Puma cluster with 4 workers and shared rate-limit state, ADR 0006; devcontainer and vhs done; earlier: docker phase D1-D5 run: conformance 379/379 on the image, ZAP 0 High, bench, Litestream; closure v1.1.1; contract 2.0.0, full conformance 379/379; ruby gates and fast conformance green on the closure checkout (in a Linux container); repo is PUBLIC)
 Phase: F6 — Released 1.1.1 (contract 2.0.0); code closed 2026-12-16; Docker phase run 2026-12-17 (docs/docker-phase.md)
 
 ## Estado: CERRADO EN CÓDIGO (2026-12-16)
@@ -11,10 +11,10 @@ Código completo y verificado (rubocop, zeitwerk, brakeman, bundler-audit, 46 ej
 
 - [x] ~~CI en Linux nativo~~ resuelto 2026-12-16: `make ci` nativo verde en el PC principal con Ruby 4.0.9 (319 tests, conformidad 273/273). Original: — `bundle install && make ci` en una máquina Linux con Ruby 4.0.10 — el PC principal no tiene Ruby ni WSL Ubuntu y no se usa Actions (aquí `make ci` completo no se ejecutó: los pasos Ruby y la conformidad corrieron por separado en un contenedor)
 - [x] ~~Fase Docker D1-D5~~ hecha 2026-12-17 (docs/docker-phase.md): imagen 613 MB, Trivy 0 críticas y 0 altas con arreglo (48 altas de Debian sin arreglo publicado), conformidad completa 379/379 contra el contenedor, ZAP 0 altas/medias, bench (unos 75 RPS con p99 < 250 ms; el perfil fijo de 200 RPS no se alcanza con un proceso Puma), Litestream restaura en 134 ms.
-- [ ] Decidir: aceptar las altas de Debian sin arreglo (48 el 2026-12-17, 50 en el reescaneo del 2026-12-21; 0 críticas, 0 altas con arreglo) o pasar a un runtime más pequeño — decisión de Miguel (la imagen no cambió de base en la ola 2; ZAP sigue en 0 altas y 0 medias)
-- [x] ~~Puma en cluster~~ hecho 2026-12-21 (ADR 0006, enmienda ADR 0002): 4 workers, ventanas del límite de tasa, marcas en vuelo y métricas compartidas en archivos; perfil R1 200 RPS × 3 min: 200,0/s con p99 50 y 26 ms (un proceso la misma tarde: p99 215 ms); techo de unos 270 RPS (1 proceso) a unos 600 (4 workers). Revisar el ADR 0006 (revisable-por-miguel)
+- [x] ~~Decidir las altas de Debian sin arreglo~~ resuelto 2026-12-22. Accepted (decision delegated by Miguel, 2026-12-22): la imagen pasa a la base oficial `ruby:4.0.10-alpine3.25` (ADR 0007): Trivy 0 en todas las severidades (slim: 50 altas, 74 medias, 68 bajas), 455 MB frente a 574 MB, conformidad 379/379, estampida exacta, R1 200/s con p99 25,9 ms. Original: aceptar las altas o pasar a un runtime más pequeño
+- [x] ~~Puma en cluster~~ hecho 2026-12-21 (ADR 0006, enmienda ADR 0002): 4 workers, ventanas del límite de tasa, marcas en vuelo y métricas compartidas en archivos; perfil R1 200 RPS × 3 min: 200,0/s con p99 50 y 26 ms (un proceso la misma tarde: p99 215 ms); techo de unos 270 RPS (1 proceso) a unos 600 (4 workers). ADR 0006 aceptado 2026-12-22: Accepted (decision delegated by Miguel, 2026-12-22), por las cifras medidas
 - [x] ~~Devcontainer y grabación `vhs`~~ hechos 2026-12-21: `.devcontainer/` construido y verificado con el CLI de Dev Containers (RSpec 50/50 dentro), `docs/img/compose-up.gif`
-- [ ] Decidir YJIT: con 4 workers no da ganancia medible (p99 25,8 vs 25,7 ms a 200 RPS; 660 vs 548 ms a 400) y cuesta unos 70 MiB más; la hoja lo pide, así que sigue activo. Propuesta: mantenerlo y volver a medir en una máquina sin otras pilas — decisión de Miguel
+- [x] ~~Decidir YJIT~~ resuelto 2026-12-22. Accepted (decision delegated by Miguel, 2026-12-22): YJIT se mantiene; es el valor por defecto de Rails, la medición fue inconclusa en una máquina ocupada y los ~70 MiB caben en 1 GiB (pico 534 MiB en R1, 652 MiB en la tormenta de logins). Registrado en ADR 0006. Original: con 4 workers no da ganancia medible y cuesta unos 70 MiB más
 - [x] ~~Revisión independiente pendiente~~ resuelto 2026-12-16: revisión gentle-ai `review-302d0adc58cf7e33` aprobada (4 lentes; solo hallazgos consultivos). Original: — la lanza la sesión padre; este repo no incluye `docs/review/independent-review-*.md` — la revisión debe venir de un revisor distinto
 - [ ] Preparación de publicación: licencia (MIT o Apache-2.0), reescribir historial o publicar sin historial — ver odd/tasks/public-prep.md P4-P6 — la visibilidad y la licencia son decisión de Miguel (el repo ya es PUBLIC; no se cambió)
 - [ ] Revisar los ADR 0001-0005 marcados revisable-por-miguel — comprobar que cada línea de estado dice accepted o el cambio pedido — son decisiones de Miguel (T9)
@@ -27,11 +27,13 @@ none
 - Miguel's decisions above.
 
 ## Bigger improvements found (not done; proposals)
-- `App#drain!` is never called, so `/readyz` never answers `draining`: wire it to Puma's shutdown
-  hooks (`before_worker_shutdown` / on stop) if a load balancer should stop routing before a
-  restart, or delete the branch. Needs a decision on the drain behaviour; no contract text covers it.
-- The argon2 slots (3) are per process: 4 workers allow 12 hashes at once (about 230 MiB). Fine
-  under the 1 GiB limit; if workers grow, size the slots from `WEB_CONCURRENCY`.
+- ~~`App#drain!` is never called~~ done 2026-12-22 (wave 3): `Aforo::Drain` takes over the Puma master's
+  SIGTERM; `/readyz` answers 503 `draining` for AFORO_DRAIN_SECONDS (5 in compose) in every worker
+  (flag in the shared store), then Puma's graceful stop runs; a second SIGTERM skips the wait.
+- argon2 slots (3 per process): measured 2026-12-22 with 4 workers and a 40-user login storm (every
+  request one hash): peak 652 MiB of 1 GiB, no 429, no OOM. No global cap (it would only add
+  queueing). Revisit if WEB_CONCURRENCY grows past 4 or mem_limit shrinks; not measured: the storm
+  on top of the R1 profile at the same time.
 - The shared state file is local to one machine: a second host would need a networked store
   (Redis or the database); out of scope for the one-container twin (ADR 0006 "Revisit when").
 - yabeda-prometheus 0.9 pins prometheus-client below 5, which is why the `cgi` gem is needed on
@@ -43,3 +45,4 @@ none
 | B1 | Full Aforo contract 2.0.0 in Ruby on Rails on SQLite, green on the conformance suite | done (379/379, v1.1.0) | `python scripts/run_ci.py ci && python scripts/run_ci.py e2e` |
 | DP | Docker phase (image, compose, ZAP, Linux bench, Litestream in the image, devcontainer, vhs) | done | `odd/tasks/docker-phase.md` |
 | W2 | Wave 2: Puma cluster with shared rate-limit state (ADR 0006) | done | `python scripts/docker_bench.py --workers 4 --duration 3m` |
+| W3 | Wave 3: every vulnerability fixed (alpine base, ADR 0007), SIGTERM drain, CORP header, delegated decisions | done | `odd/tasks/docker-phase.md` W3-* |

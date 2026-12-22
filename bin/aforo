@@ -42,4 +42,8 @@ Aforo::App.reset! if settings.test_mode?
 Aforo::App.state.close # the workers open their own handle on the shared file (ADR 0006)
 Rails.logger.warn("aforo listening on #{settings.addr}:#{settings.port} test_mode=#{settings.test_mode?} workers=#{settings.workers} db=#{settings.db_path}")
 
-Puma::CLI.new([ "-C", File.expand_path("../config/puma.rb", __dir__) ]).run
+cli = Puma::CLI.new([ "-C", File.expand_path("../config/puma.rb", __dir__) ])
+# SIGTERM: /readyz answers "draining" for AFORO_DRAIN_SECONDS before Puma's graceful stop. Installed
+# after boot, over the handler Puma has just set in the master (Aforo::Drain).
+cli.launcher.events.after_booted { Aforo::Drain.install(settings.drain_seconds) }
+cli.run

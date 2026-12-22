@@ -12,6 +12,7 @@ services:
     build: .
     image: aforo-l08-api:local
     mem_limit: ${AFORO_MEM_LIMIT:-1g}
+    stop_grace_period: 30s
     environment:
       # Puma workers (ADR 0006: 4 measured best on this laptop; more than one shares the rate-limit
       # windows, in-flight markers and metrics through files). 1 = one process, as before.
@@ -21,12 +22,15 @@ services:
       AFORO_WEBHOOK_SECRET_KEY_FILE: /run/secrets/webhook_key
       AFORO_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_key
       RAILS_LOG_LEVEL: warn
+      # SIGTERM (docker stop): /readyz answers 503 "draining" this long before Puma's graceful stop,
+      # so a load balancer stops routing first (Aforo::Drain, wave 3). stop_grace_period covers it.
+      AFORO_DRAIN_SECONDS: ${AFORO_DRAIN_SECONDS:-5}
     secrets: [webhook_key, jwt_key]
     volumes: ["aforo-data:/rails/storage"]
     ports: ["127.0.0.1:20883:80"]
     healthcheck:
-      # No curl in the image (D1): an HTTP/1.0 request through bash's /dev/tcp, 200 or fail.
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80 && printf 'GET /readyz HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      # Alpine image (ADR 0007): BusyBox wget, which fails on any status but 2xx (no curl, no bash).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/readyz"]
       interval: 2s
       timeout: 2s
       retries: 60

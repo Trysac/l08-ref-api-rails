@@ -9,3 +9,5 @@ COPY --from=cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/
 # Not root (Trivy DS-0002): run it with `--group-add 0`, the group of Docker Desktop's socket.
 RUN useradd --uid 1000 --create-home rec
 USER 1000
+# A one-shot recorder, not a service: nothing to probe (Trivy DS-0026, wave 3).
+HEALTHCHECK NONE

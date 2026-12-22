@@ -316,6 +316,23 @@ RSpec.describe "Aforo core" do
       FileUtils.rm_rf(dir)
     end
 
+    it "shares the shutdown flag between workers and keeps it across a test reset" do
+      path = state_file("drain")
+      master = Aforo::SharedState::SqliteStore.new(path)
+      worker = Aforo::SharedState::SqliteStore.new(path)
+      expect(worker.draining?).to be(false)
+      master.drain!
+      master.drain! # idempotent
+      expect(worker.draining?).to be(true)
+      worker.clear
+      expect(master.draining?).to be(true)
+      memory = Aforo::SharedState::MemoryStore.new
+      expect(memory.draining?).to be(false)
+      memory.drain!
+      expect(memory.draining?).to be(true)
+      [ master, worker ].each(&:close)
+    end
+
     it "keeps the memory store's claims and picks the store from the settings" do
       store = Aforo::SharedState::MemoryStore.new
       expect(store.claim("k", 1.0)).to be(true)
@@ -331,6 +348,60 @@ RSpec.describe "Aforo core" do
       expect(settings("AFORO_TEST_MODE" => "1", "AFORO_SHARED_STATE" => "sqlite").shared_state?).to be(true)
       expect(Aforo::Metrics.multi_process_dir({ "WEB_CONCURRENCY" => "1" })).to be_nil
       expect(Aforo::Metrics.multi_process_dir({ "WEB_CONCURRENCY" => "3", "AFORO_METRICS_DIR" => "/m" })).to eq("/m")
+    end
+  end
+
+  describe Aforo::Drain do
+    let(:fake_app) do
+      Struct.new(:state, :drained) do
+        def drain! = self.drained = (drained || 0) + 1
+      end.new(Aforo::SharedState::MemoryStore.new)
+    end
+
+    it "marks the app draining, waits, then hands SIGTERM back to Puma once" do
+      slept = []
+      resumed = 0
+      drain = described_class.new(5, app: fake_app, resume: -> { resumed += 1 }, sleeper: ->(s) { slept << s })
+      expect(drain.started?).to be(false)
+      drain.call.join
+      expect(fake_app.drained).to eq(1)
+      expect(slept).to eq([ 5 ])
+      expect(resumed).to eq(1)
+      drain.call # a later signal does not hand it back twice
+      expect(resumed).to eq(1)
+    end
+
+    it "skips the wait on a second SIGTERM" do
+      resumed = 0
+      gate = Queue.new
+      drain = described_class.new(30, app: fake_app, resume: -> { resumed += 1 }, sleeper: ->(_) { gate.pop })
+      thread = drain.call
+      sleep 0.01 until fake_app.drained
+      expect(drain.call).to be_nil
+      expect(resumed).to eq(1)
+      thread.join(1)
+      expect(thread.alive?).to be(false)
+      expect(resumed).to eq(1)
+    end
+
+    it "reads AFORO_DRAIN_SECONDS within 0..60 and installs a handler that restores the previous one" do
+      expect(settings("AFORO_TEST_MODE" => "1").drain_seconds).to eq(0)
+      expect(settings("AFORO_TEST_MODE" => "1", "AFORO_DRAIN_SECONDS" => "5").drain_seconds).to eq(5.0)
+      expect(settings("AFORO_TEST_MODE" => "1", "AFORO_DRAIN_SECONDS" => "600").drain_seconds).to eq(60)
+      expect(settings("AFORO_TEST_MODE" => "1", "AFORO_DRAIN_SECONDS" => "x").drain_seconds).to eq(0)
+      seen = []
+      original = Signal.trap("TERM") { seen << :puma }
+      begin
+        drain = described_class.install(0, app: fake_app, signal: "TERM", logger: nil)
+        expect(drain).to be_a(described_class)
+        allow(Process).to receive(:kill)
+        drain.call.join
+        expect(fake_app.drained).to eq(1)
+        expect(Process).to have_received(:kill).with("TERM", Process.pid)
+        expect(Signal.trap("TERM", "DEFAULT")).to be_a(Proc) # Puma's handler is back in place
+      ensure
+        Signal.trap("TERM", original || "DEFAULT")
+      end
     end
   end
 

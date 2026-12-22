@@ -35,8 +35,14 @@ module Aforo
 
     def now = settings.now
     def test_mode? = settings.test_mode?
-    def drain! = @draining = true
-    def draining? = @draining
+    # Shutdown (bin/aforo, Aforo::Drain): /readyz answers 503 "draining" from here on. With Puma
+    # workers the flag lives in the shared store, because SIGTERM reaches the master only.
+    def drain!
+      @draining = true
+      state.drain!
+    end
+
+    def draining? = @draining || state.draining?
     def self.new_id = SecureRandom.uuid_v7
 
     # Test mode (spec §3.9): back to the seed, limits and in-flight markers cleared.

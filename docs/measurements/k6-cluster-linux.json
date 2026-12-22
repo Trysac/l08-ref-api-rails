@@ -422,6 +422,27 @@
    "peakMiB": 581.9,
    "peakCpuPct": 564,
    "container": "running oom=false restarts=0"
+  },
+  {
+   "run": "w4-r1-alpine",
+   "at": "2026-12-22T05:18:07-05:00",
+   "workers": 4,
+   "yjit": true,
+   "targetRps": 200,
+   "durationS": 180,
+   "iterations": 36001,
+   "achievedRps": 200.0,
+   "dropped": 0,
+   "failedRate": 0,
+   "p50ms": 4.3,
+   "p95ms": 10.7,
+   "p99ms": 25.9,
+   "writeP99ms": 92.0,
+   "readyS": 7.3,
+   "idleMiB": 205.1,
+   "peakMiB": 534.4,
+   "peakCpuPct": 228,
+   "container": "running oom=false restarts=0"
   }
  ]
 }

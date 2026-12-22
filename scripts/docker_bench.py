@@ -2,6 +2,7 @@
 
 Usage (Git Bash, Docker Desktop, under the shared conformance lock):
   python scripts/docker_bench.py --workers 1 2 4 --rate 200 --duration 60s [--no-yjit] [--label x]
+  python scripts/docker_bench.py --workers 4 --argon2 40 --duration 60s   # login storm (wave 3)
 
 For each Puma worker count it starts `compose.yaml + compose.test.yaml` with WEB_CONCURRENCY set,
 runs bench/k6-profile.js from a k6 container that shares the API's network namespace, samples
@@ -28,6 +29,7 @@ K6 = "grafana/k6:1.8.3@sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909
 CONTAINER = "aforo-l08-api-1"
 COMPOSE = ["docker", "compose", "-f", "compose.yaml", "-f", "compose.test.yaml"]
 OUT = ROOT / "docs" / "measurements" / "k6-cluster-linux.json"
+ARGON2_OUT = ROOT / "docs" / "measurements" / "argon2-linux.json"
 
 
 def mib(text: str) -> float:
@@ -61,7 +63,7 @@ def wait_for_ram(min_mb: int = 4000) -> None:
         time.sleep(60)
 
 
-def run_one(workers: int, rate: int, duration: str, yjit: bool, label: str, mem_limit: str | None) -> dict:
+def run_one(workers: int, rate: int, duration: str, yjit: bool, label: str, mem_limit: str | None, argon2_vus: int = 0) -> dict:
     env = dict(os.environ, WEB_CONCURRENCY=str(workers), RUBY_YJIT_ENABLE="1" if yjit else "0")
     if mem_limit:
         env["AFORO_MEM_LIMIT"] = mem_limit
@@ -78,8 +80,9 @@ def run_one(workers: int, rate: int, duration: str, yjit: bool, label: str, mem_
     sampler = threading.Thread(target=sample, args=(stop, peaks), daemon=True)
     sampler.start()
     cmd = ["docker", "run", "--rm", "-i", "--memory", "1g", "--network", f"container:{CONTAINER}", "-e", f"RATE={rate}", "-e", f"DURATION={duration}",
-           "-v", f"{out_dir}:/out", K6, "run", "--quiet", "--summary-export=/out/summary.json", "-"]
-    with open(ROOT / "bench" / "k6-profile.js", "rb") as script:
+           "-e", f"VUS={argon2_vus}", "-v", f"{out_dir}:/out", K6, "run", "--quiet", "--summary-export=/out/summary.json", "-"]
+    script_name = "k6-argon2.js" if argon2_vus else "k6-profile.js"
+    with open(ROOT / "bench" / script_name, "rb") as script:
         k6 = subprocess.run(cmd, stdin=script, capture_output=True, env=dict(env, MSYS_NO_PATHCONV="1"), check=False)
     stop.set()
     sampler.join()
@@ -92,6 +95,16 @@ def run_one(workers: int, rate: int, duration: str, yjit: bool, label: str, mem_
     dur = m["http_req_duration"]
     write = m.get("http_req_duration{kind:write}", {})
     iterations = m["iterations"]["count"]
+    if argon2_vus:
+        return {
+            "run": label or f"w{workers}-argon2-{argon2_vus}vus",
+            "at": dt.datetime.now(dt.timezone(dt.timedelta(hours=-5))).isoformat(timespec="seconds"),
+            "workers": workers, "yjit": yjit, "vus": argon2_vus, "durationS": seconds(duration),
+            "logins": iterations, "hashed401": m.get("hashed_401", {}).get("count", 0), "busy429": m.get("busy_429", {}).get("count", 0),
+            "p50ms": round(dur["med"], 1), "p99ms": round(dur["p(99)"], 1),
+            "idleMiB": idle_mib, "peakMiB": round(peaks.get("mem", 0), 1), "peakCpuPct": round(peaks.get("cpu", 0)),
+            "container": status,
+        }
     return {
         "run": label or f"w{workers}-{'yjit' if yjit else 'noyjit'}-{rate}",
         "at": dt.datetime.now(dt.timezone(dt.timedelta(hours=-5))).isoformat(timespec="seconds"),
@@ -115,19 +128,21 @@ def main() -> int:
     ap.add_argument("--label", default="")
     ap.add_argument("--mem-limit", default=None)
     ap.add_argument("--keep", action="store_true", help="leave the last stack running")
+    ap.add_argument("--argon2", type=int, default=0, metavar="VUS", help="login storm (bench/k6-argon2.js) instead of the R1 profile")
     args = ap.parse_args()
-    data = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {
-        "script": "bench/k6-profile.js via scripts/docker_bench.py",
-        "profile": "constant arrival rate, 95 % reads, 5 % bookings (see bench/k6-profile.js)",
+    out = ARGON2_OUT if args.argon2 else OUT
+    data = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {
+        "script": f"bench/{'k6-argon2.js' if args.argon2 else 'k6-profile.js'} via scripts/docker_bench.py",
+        "profile": "login storm: every request one argon2id hash (unknown email, 401)" if args.argon2 else "constant arrival rate, 95 % reads, 5 % bookings (see bench/k6-profile.js)",
         "stack": "compose.yaml + compose.test.yaml, one container: Thruster -> Puma (WEB_CONCURRENCY workers x 5 threads), Solid Queue in the Puma master; k6 1.8.3 in its own container sharing the API's network namespace",
         "runs": [],
     }
     try:
         for w in args.workers:
-            run = run_one(w, args.rate, args.duration, not args.no_yjit, args.label, args.mem_limit)
+            run = run_one(w, args.rate, args.duration, not args.no_yjit, args.label, args.mem_limit, args.argon2)
             print(json.dumps(run), flush=True)
             data["runs"].append(run)
-            OUT.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+            out.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
     finally:
         if not args.keep:
             subprocess.run([*COMPOSE, "down", "-v"], cwd=ROOT, capture_output=True, check=False)

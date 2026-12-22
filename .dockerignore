@@ -51,4 +51,5 @@
 /bench
 /spec
 /.githooks
+/scripts/vhs
 /.claude

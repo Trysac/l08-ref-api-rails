@@ -1,6 +1,9 @@
 # ADR-0006: Puma cluster mode (4 workers) with the rate-limit windows in a shared SQLite file
 
-- Status: accepted (revisable-por-miguel)
+- Status: accepted. Accepted (decision delegated by Miguel, 2026-12-22): the measured figures
+  hold the decision (379/379 against the 4-worker stack, R1 200 RPS for 3 min with p99 50 and 26 ms,
+  ceiling from about 270 to about 600 RPS, the 300-client stampede exact); no extra service.
+  Amended by ADR 0007 (base image) only in what the image is built on.
 - Date: 2026-12-21
 - Deciders: principal engineer (agent); Miguel gave the green light (backlog item 6)
 - Amends: ADR 0002 ("Process-wide state": one Puma process, windows in memory)
@@ -91,6 +94,11 @@ is iterations over the scenario time; no request failed in any run):
 YJIT, 4 workers, same session: 200/s for 3 min p99 25.7 ms without YJIT and 25.8 ms with it
 (peak 511 vs 587 MiB); 400/s for 60 s p99 548 vs 660 ms. No measurable gain; YJIT stays on
 because the sheet asks for it, and the cost (about 70 MiB more at peak) is recorded.
+YJIT decision: Accepted (decision delegated by Miguel, 2026-12-22): YJIT stays on. It is Rails 8's
+default for production images, the sheet asks for it, the on/off comparison was inconclusive on a
+laptop shared with other stacks (a difference inside the noise, not a measured loss), and its cost
+(about 70 MiB at peak) fits the 1 GiB limit (wave 3 alpine image: peak 534 MiB in the R1 run,
+652 MiB in the login storm). Revisit on a quiet machine if memory becomes the constraint.
 
 Why 4: one process tops out at 254-276 RPS whatever the target (one GVL; CPU pinned near 175 %),
 two at about 375; four keep up with 400/s with a 4.5 ms median and are just short of saturating at

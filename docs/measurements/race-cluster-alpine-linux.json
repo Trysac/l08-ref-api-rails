@@ -1,0 +1,83 @@
+{
+  "clients": 300,
+  "capacity": 50,
+  "events": 1,
+  "rounds": [
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 995.7,
+      "p95ms": 1319.7,
+      "p99ms": 1355.3,
+      "maxms": 1356.8,
+      "busyExceptions": 0
+    },
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 862.1,
+      "p95ms": 1193.6,
+      "p99ms": 1227.1,
+      "maxms": 1238.3,
+      "busyExceptions": 0
+    },
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 643.8,
+      "p95ms": 950.5,
+      "p99ms": 996.0,
+      "maxms": 1009.0,
+      "busyExceptions": 0
+    },
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 670.2,
+      "p95ms": 942.0,
+      "p99ms": 1013.9,
+      "maxms": 1073.0,
+      "busyExceptions": 0
+    },
+    {
+      "confirmed": 50,
+      "waitlisted": 25,
+      "full": 225,
+      "serverErrors": 0,
+      "clientErrors": 0,
+      "clientErrorTypes": [],
+      "invariantsHold": true,
+      "p50ms": 621.7,
+      "p95ms": 883.3,
+      "p99ms": 957.1,
+      "maxms": 977.8,
+      "busyExceptions": 0
+    }
+  ],
+  "allInvariantsHold": true,
+  "p99msMedian": 1013.9,
+  "serverErrorsTotal": 0,
+  "busyExceptionsTotal": 0,
+  "refusedConnectsTotal": 0,
+  "store": "SQLite in the Linux image (Docker, YJIT), BEGIN IMMEDIATE, busy_timeout 5000 ms, Puma 5 threads behind Thruster, 4 workers (cluster mode, shared rate-limit file)"
+}

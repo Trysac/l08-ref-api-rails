@@ -36,6 +36,9 @@ module Aforo
       status, headers, body = @app.call(env)
       headers["x-request-id"] = id
       headers["x-content-type-options"] = "nosniff"
+      # ZAP 90004 (wave 3): no other origin may embed a response as a no-cors subresource (img,
+      # script). CORP applies to no-cors requests only, so API clients and CORS fetches are unaffected.
+      headers["cross-origin-resource-policy"] = "same-origin"
       [ status, headers, body ]
     end
   end

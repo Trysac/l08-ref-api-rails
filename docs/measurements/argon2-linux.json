@@ -1,0 +1,24 @@
+{
+ "script": "bench/k6-argon2.js via scripts/docker_bench.py",
+ "profile": "login storm: every request one argon2id hash (unknown email, 401)",
+ "stack": "compose.yaml + compose.test.yaml, one container: Thruster -> Puma (WEB_CONCURRENCY workers x 5 threads), Solid Queue in the Puma master; k6 1.8.3 in its own container sharing the API's network namespace",
+ "runs": [
+  {
+   "run": "w4-argon2-40-alpine",
+   "at": "2026-12-22T05:19:25-05:00",
+   "workers": 4,
+   "yjit": true,
+   "vus": 40,
+   "durationS": 60,
+   "logins": 7910,
+   "hashed401": 7910,
+   "busy429": 0,
+   "p50ms": 272.6,
+   "p99ms": 912.6,
+   "idleMiB": 196.9,
+   "peakMiB": 651.6,
+   "peakCpuPct": 1295,
+   "container": "running oom=false restarts=0"
+  }
+ ]
+}

@@ -187,6 +187,86 @@ at 5 minutes on `.bundle/config`; ZAP 2.17.1 `zap-api-scan.py -t http://api:80/o
 organization, via the replacer). The two extra Highs are Debian advisories published since
 2026-12-17 against base packages, still without a fixed version.
 
+## Wave 3 (2026-12-22): every vulnerability fixed; decisions delegated by Miguel
+
+Same laptop, shared with other agents' stacks. Every figure below was measured on 2026-12-22.
+
+### Images (official, tag and digest)
+
+| Use | Image |
+|---|---|
+| Runtime and build base (ADR 0007) | `ruby:4.0.10-alpine3.25@sha256:2683bb75460193a2a7c3bb63189929587a224bcdeeb01247361350a588969208` |
+| Compared and dropped as runtime; kept for the devcontainer | `ruby:4.0.10-slim@sha256:eaecebca63205af55a09292294e4d2421c20b07ae5ee7192ae6a9c3f7aff07f5` (rebuilt by Docker on 2026-12-19) |
+| Litestream build stage (digest refreshed) | `golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e` |
+| Trivy, ZAP, k6, stampede client | unchanged (table above) |
+
+### Base image comparison (ADR 0007)
+
+| | slim (Debian 13.8) | alpine 3.25.1 |
+|---|---|---|
+| Size (`docker images`, disk / content) | 574 MB / 153 MB | 455 MB / 123 MB |
+| Trivy image, all severities | 0 C, 50 H, 74 M, 68 L, 19 U | 0 at every severity |
+| YJIT | on | on (`RubyVM::YJIT.enabled?` true, x86_64-linux-musl) |
+| Full conformance, 4 workers | not repeated (see below) | **379/379**, 496 s; API 571 MiB of 1 GiB after it |
+| Stampede (300 clients, 50 seats, 5 rounds) | not repeated | 50/25/225 every round, 0 errors; p99 median 1,014 ms |
+| R1 profile, 200 RPS × 3 min, 4 workers | not repeated | 200.0/s, 0 dropped, 0 errors, p50 4.3 ms, p99 25.9 ms; idle 205, peak 534 MiB |
+
+The slim image was built, sized and scanned, then removed before the alpine build (disk rule: one
+candidate image at a time, C: at 21-22 GB free). Its runtime runs were planned under the conformance
+lock, but the lock stayed with other repos from 01:55 to 05:05 (E033); with the alpine image already
+at 0 findings and passing everything, the slim runs were not repeated. Its 2026-12-21 figures on the
+same Debian base are in the wave 2 section above.
+
+### Native gems on musl
+
+`Gemfile.lock` gains the `x86_64-linux-musl` platform: sqlite3 2.10.2, ffi 1.17.4, nokogiri 1.19.7,
+google-protobuf 4.36.2 and prism 2.1.0 install precompiled; argon2, puma, nio4r, bootsnap, json and
+the rest compile in the build stage (build-base, yaml-dev); Thruster's `x86_64-linux` gem is a static
+Go binary and runs as is. The prometheus DirectFileStore is pure Ruby (the `/metrics` sum over 4
+workers is exercised by the conformance run). jemalloc is preloaded as on Debian; tzdata is installed
+for TZInfo (organisation time zones).
+
+### Graceful drain on SIGTERM (`Aforo::Drain`)
+
+`docker compose stop` on the 4-worker stack (AFORO_DRAIN_SECONDS=5, `stop_grace_period: 30s`), polling
+`/readyz` and `/healthz` every 0.25 s from the host:
+
+| From | `/readyz` | `/healthz` |
+|---|---|---|
+| 0 s | 200 ok | 200 |
+| 0.3 s | **503 `{"status":"down","checks":{"shutdown":"draining"}}`** | 200 |
+| 5.4 s | 502 from Thruster (Puma stopped) | 502 |
+| 5.7 s | connection closed | — |
+
+The container exited after 16.6 s (Puma's graceful stop, Solid Queue, Thruster). On the slim image
+the same check gave the 503 from 1.5 s to 6.2 s.
+
+### argon2 slots under a login storm (STATE.md proposal)
+
+`python scripts/docker_bench.py --workers 4 --argon2 40 --duration 60s` (`bench/k6-argon2.js`, 40
+virtual users, every request one argon2id hash): 7,910 hashes in 60 s, 0 refused (429), p50 273 ms,
+p99 913 ms; container idle 197 MiB, **peak 652 MiB of 1 GiB**, CPU up to 1,295 %, no OOM
+(`measurements/argon2-linux.json`). Decision: no global cap. With every slot of the 4 workers busy
+the container stays 372 MiB under the limit; a cap would only add queueing. Revisit if
+`WEB_CONCURRENCY` grows past 4 or `mem_limit` shrinks.
+
+### Scans
+
+Trivy `fs` on a copy of the tracked files (all severities, vuln/secret/misconfig): 4 misconfigurations
+before (DS-0013, three DS-0026), **0 after**. bundler-audit and osv-scanner on `Gemfile.lock`: 0. ZAP on
+the production-like alpine stack (authenticated, 72 imported URLs, 193 URLs): **0 High, 0 Medium,
+0 Low**, WARN 0, PASS 120; 4 informational types (expected 4xx 188, authentication request, the
+calendar token in the URL by contract, non-storable content). Details: docs/security-notes.md.
+Final image (`aforo-l08-api:local` built from this commit's Dockerfile, 455 MB): Trivy image with
+vuln, secret and misconfig scanners: **0** (after E039: gem-shipped Dockerfile templates removed).
+Compose stack healthy through the image's own wget probe; `/readyz` 200.
+
+### D5 regression on alpine
+
+`python scripts/docker_litestream.py` (compose + backup overlay): restore **74 ms**, every table
+identical (users 214, memberships 230, events 70, bookings 620, audit 220, idempotency 200,
+deliveries 210); data volume 21.5 MB, replica 1.8 MB. The probe now times the restore in Ruby (E040).
+
 ## Teardown
 
 `docker compose -f compose.yaml -f compose.test.yaml -f compose.backup.yaml down -v`, image
