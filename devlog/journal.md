@@ -126,3 +126,8 @@
   379/379; stampede with 4 workers exact in 5 rounds, p99 median 1,224 ms.
 - Learned: on a shared laptop, compare worker counts by where throughput falls behind the target,
   not by p99; a smoke test of the cluster before the bench found three real defects in /metrics.
+- 20:15-20:35 Rescan requested by the coordinator: image rebuilt from 73eee19 (with E029's bumps),
+  614 MB. Trivy image: 0 Critical, 0 fixable High, 50 High without a Debian fix (48 on 12-17; two
+  new Debian advisories on base packages). Trivy fs on the tracked files: 0 after E030 (the vhs
+  recorder now runs as uid 1000). ZAP on the 4-worker production-like stack: 0 High, 0 Medium,
+  1 Low type (CORP, 5 instances), as on 12-17. The GIF was re-recorded with the non-root recorder.

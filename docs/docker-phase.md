@@ -161,12 +161,31 @@ saturation points and the 3-minute runs are the figures to read. Decision and fu
   `bundle install` and `zeitwerk:check`; inside it `ruby 4.0.10 +PRISM [x86_64-linux]`, full RSpec
   50/50 with 97.18 % lines, RuboCop 0 offenses. Container and images removed afterwards.
 - `docs/img/compose-up.gif`: `vhs` 2.0.1 recording of `docker compose up -d --wait` and `docker compose
-  ps` (production-like stack, 4 workers, healthy in 5.0 s), made by `scripts/vhs/compose-up.tape` in
+  ps` (production-like stack, 4 workers, healthy in 7.1 s), made by `scripts/vhs/compose-up.tape` in
   the image from `scripts/vhs/Dockerfile`. The recorder talks to Docker Desktop through the socket;
   the checkout is mounted at its Docker Desktop host path (`/run/desktop/mnt/host/c/...`) so compose's
   secret files resolve for the engine:
-  `docker run --rm --memory 2g -v //var/run/docker.sock:/var/run/docker.sock -v "<repo>:/run/desktop/mnt/host/c/<repo path>" -w <same> aforo-l08-vhs:local scripts/vhs/compose-up.tape`.
-  The tape tears the stack down off camera.
+  `docker run --rm --memory 2g --group-add 0 -v //var/run/docker.sock:/var/run/docker.sock -v "<repo>:/run/desktop/mnt/host/c/<repo path>" -w <same> aforo-l08-vhs:local scripts/vhs/compose-up.tape`.
+  The tape tears the stack down off camera. The recorder runs as uid 1000 (Trivy DS-0002 flagged the
+  first version, which ran as root); `--group-add 0` gives it Docker Desktop's socket group.
+
+### Rescan of the final image (commit 73eee19, with the E029 bumps), 2026-12-21 20:15-20:35
+
+| Check | 2026-12-17 | 2026-12-21 |
+|---|---|---|
+| Image size | 613 MB | 614 MB |
+| Trivy image, Critical | 0 | **0** |
+| Trivy image, High with a fix (`--ignore-unfixed`) | 0 | **0** |
+| Trivy image, High without a Debian fix | 48 | **50** (all Debian 13.8 base packages: util-linux family 36, libsqlite3-0 6 via liblastlog2-2, dpkg, libacl1, libsystemd0, libudev1, libtinfo6, ncurses-base, ncurses-bin, perl-base) |
+| Trivy fs (vuln, secret, misconfig) on the tracked files | 0 | **0** (after making the vhs recorder non-root; Gemfile.lock 0, three Dockerfiles 0) |
+| ZAP API scan, production-like stack (now 4 workers), authenticated | 0 High, 0 Medium, 1 Low type | **0 High, 0 Medium, 1 Low type** (90004 Cross-Origin-Resource-Policy, 5 instances), 5 informational types; FAIL 0, WARN 1, PASS 119; 72 imported URLs, 193 URLs, 55 s |
+
+Same commands as D1/D3 (Trivy 0.77.0 with `--memory 1g` and its own cache volume; Trivy fs on a
+`git archive HEAD` copy, because a scan of the live checkout through the Windows mount timed out
+at 5 minutes on `.bundle/config`; ZAP 2.17.1 `zap-api-scan.py -t http://api:80/openapi.json -f openapi
+-O http://api:80` from the compose network, Bearer of a user registered through the API who owns one
+organization, via the replacer). The two extra Highs are Debian advisories published since
+2026-12-17 against base packages, still without a fixed version.
 
 ## Teardown
 
