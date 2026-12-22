@@ -19,6 +19,11 @@
 - `rspec spec/lib` alone no longer fails on lazily drawn routes.
 - `scripts/conformance.py` stops waiting as soon as a local app process exits.
 
+### Security
+
+- action_text-trix 2.1.21, crass 1.0.10 and jwt 3.5.0 close the 9 bundler-audit advisories published
+  since 2026-12-17 (none reachable from this API: no Action Text, no CSS sanitizing, `nbf` unused).
+
 ## [1.1.1] — 2026-12-16
 
 ### Fixed
