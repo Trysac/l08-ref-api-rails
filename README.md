@@ -2,9 +2,9 @@
 
 [Español](README.es.md)
 
-> **Related repositories.** The contract and its conformance suite live in [r1-aforo-spec](https://github.com/Trysac/r1-aforo-spec),
-> which lists the other Aforo implementations. Those repositories are pending publication: links to
-> them may return 404 until they are public.
+> **The contract is not public yet.** It lives with its conformance suite in `r1-aforo-spec`, a private
+> repository for now: links to it return 404, and the commands that download it (`make setup`, the conformance
+> profiles) only work for its owner. The results below come from local runs, with their evidence in this repository.
 
 ![conformance](https://img.shields.io/badge/aforo%20conformance-379%2F379-brightgreen)
 ![coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
@@ -64,7 +64,7 @@ Raw data in [`docs/measurements/`](docs/measurements/).
 Ruby 4.0 (per user, with the MSYS2 DevKit on Windows), Python 3 and `uv` for the suite. No Docker.
 
 ```bash
-make setup           # bundle into vendor/bundle, pin r1-aforo-spec v1.0.0, install the suite
+make setup           # bundle into vendor/bundle, pin r1-aforo-spec v2.0.0, install the suite
 make up              # API in test mode on 127.0.0.1:20880 (SQLite)
 make e2e             # full conformance profile against two fresh instances
 ```

@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-> **Repos relacionados.** El contrato y su suite de conformidad viven en [r1-aforo-spec](https://github.com/Trysac/r1-aforo-spec),
-> que lista las demás implementaciones de Aforo. Esos repos están pendientes de publicar: sus enlaces
-> pueden dar 404 hasta que sean públicos.
+> **El contrato aún no es público.** Vive con su suite de conformidad en `r1-aforo-spec`, por ahora un repositorio
+> privado: sus enlaces dan 404, y los comandos que lo descargan (`make setup`, los perfiles de conformidad) solo
+> le funcionan al dueño. Los resultados de abajo salen de corridas locales, con su evidencia en este repositorio.
 
 ![conformance](https://img.shields.io/badge/aforo%20conformance-379%2F379-brightgreen)
 ![coverage](https://img.shields.io/badge/coverage-96%25-brightgreen)
@@ -66,7 +66,7 @@ Datos en [`docs/measurements/`](docs/measurements/).
 Ruby 4.0 (por usuario, con el DevKit MSYS2 en Windows), Python 3 y `uv` para la suite. Sin Docker.
 
 ```bash
-make setup           # bundle en vendor/bundle, fija r1-aforo-spec v1.0.0, instala la suite
+make setup           # bundle en vendor/bundle, fija r1-aforo-spec v2.0.0, instala la suite
 make up              # API en modo test en 127.0.0.1:20880 (SQLite)
 make e2e             # perfil completo de conformidad contra dos instancias nuevas
 ```
